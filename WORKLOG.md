@@ -2,6 +2,36 @@
 
 Newest first. What happened and why; findings worth keeping.
 
+## 2026-11-29 — Banks through a joint, planned (BANKS-PLAN)
+
+He asked *"should two side by side corners have a flat area between them? Like how difficult is this to implement"*, then
+*"Just plan"*. Asked which flat area, he picked the bank at the joint: every banked corner eases its bank to flat at both
+ends, so two joined back to back meet level while still turning at full curvature. Plan only: `docs/BANKS-PLAN.md`, no
+code. Measured on scratch pieces and tracks, none kept:
+
+- **It's common.** 22 of the 45 sound tracks (his 42, the game's 3) have two banked arcs turning the same way back to
+  back, 39 joints. Five of them he built, sixteen are generated tracks he saved, and one is `gen-5v1`. Nine of seeds 1-10
+  have one, and 590 of 1000, mostly the 30 m corner into itself.
+- **A car held to the road** (`pieces2`'s corner trial on a 180° pair) loses 5 km/h to the flat joint on 30 m (holds 64,
+  where the bank through holds 69, as one corner does) and nothing a 5 km/h step sees on 50 or 70 m. There, with the bank
+  through, it leaves the road in the full bank at the same speed: the 20° bank caps it, not its ends.
+- **The autodriver** loses about 0.8 s a pair. On sprints identical but for the joints it was 1.6-1.8 s slower at 70 and
+  80%, and on 50 m it went off at 90% where the bank through is clean (40.20). Its plan reads the flat joint as a flat
+  corner and slows mid-pair.
+- **A lay-time rule isn't in the fingerprint**: on the plain, a bank held because of a neighbour would change the road
+  under an unchanged fingerprint. So the fingerprint must read the held joints itself.
+- **The generator lays its route to approve stunts**, so its estimates must read joints flat, or seeds' placements could
+  change. `TheGeneratorVersionPinsItsTracks` pins fingerprints, which move although the files don't.
+
+**His decisions**:
+- always on every track, generated ones too, against the recommended per-track switch, confirmed when asked again
+  (*"Every track, generated too"*, and *"I'll delete my sheets and ghosts"*);
+- same-way banked joints only;
+- the generator stays version 1, its files byte for byte, its fingerprints re-pinned;
+- his five built tracks on, which the first decision already covers.
+
+Slices B1 (Core, half a day), B2 (game and editor, a few hours), B3 (his play).
+
 ## 2026-11-29 — The climbing corner (PIECES-PLAN, P4)
 
 His *"Yes, go on"* after the steep bank. The plan's climbing corner: *"a 90° corner that climbs a level as it

@@ -351,6 +351,7 @@ tracks will use at once. Code-heavy pieces last, most useful first.
 
 `ClearanceM` (4 m) and the deck's thickness (0.5 m); the legs' size, spacing, how far outside the road
 they stand and how close to a road below they may come; whether a piece on pillars over nothing ever makes
-sense (decision 1's switch); the steep slopes' length; each corner's bank and ease; the hump's height and
+sense (decision 1's switch); the steep slopes' length; each corner's bank and ease (and where two banked corners meet:
+[BANKS-PLAN.md](BANKS-PLAN.md)); the hump's height and
 length; the tabletop's top; the gap jump's lip height and pitch; the corkscrew's radius and how it eases
 in; the half-pipe's wall height and how long it takes to rise from flat.
