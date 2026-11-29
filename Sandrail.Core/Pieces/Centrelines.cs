@@ -481,3 +481,165 @@ public sealed class LoopCentreline : ICentreline
         return new Frame(position, forward, inward, r0);
     }
 }
+
+/// <summary>
+/// A corkscrew (PIECES-PLAN): the road rolls once round an axis above it, upside down halfway, and leaves level and
+/// square, <c>across</c> to the side of its way in.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>The road only ever bends towards its own up, never across itself.</b> Its whole frame turns round one fixed axis,
+/// level, tilted <see cref="TiltDeg"/> off the way in towards the roll: the share of that turn across the road bends it
+/// towards its up (its curvature), and the share along it rolls it (its twist), always in the same ratio. So nothing in
+/// the road's shape asks for steering. The turn eases in from nothing by smoothstep over <c>ease</c> of the length and
+/// out again over the same, so the road starts and ends straight and flat, and through the middle it's a helix. (Its walls
+/// still lean gravity across the road, so a car is steered through it, where the loop's wheels are held straight.)
+/// </para>
+/// <para>
+/// <b>A roll like that goes sideways</b>, as a drum rolled along the ground does: about its circumference, 2π times its
+/// radius, a little less as the ends ease. It can't come back in line without bending across itself, so like the loop
+/// it leaves beside its way in, and its tilt is solved for that: <c>sin 2δ = 2 · across / (length − ∫cos ψ)</c>, ψ the
+/// turn so far. Its radius through the middle and its height follow.
+/// </para>
+/// <para>
+/// <b>Its twist is what a car can take</b>: the road rolls further under the front axle than the rear, and past about
+/// 3.5° a metre the buggy's springs can't follow it, so two diagonal wheels hang and it rides on the other two (2026-11-30).
+/// So a roll must be long, and to bend enough to hold a car over the top at a speed worth the name, wide.
+/// </para>
+/// </remarks>
+public sealed class CorkscrewCentreline : ICentreline
+{
+    private const int Steps = 4096;
+
+    private readonly Frame _start;
+    private readonly Vector3 _axis;
+    private readonly Vector3 _sideways;
+    private readonly float _sign;
+    private readonly float _ease;
+    private readonly float _cosTilt;
+    private readonly float _sinTilt;
+    private readonly double[] _cos = new double[Steps + 1];
+    private readonly double[] _sin = new double[Steps + 1];
+
+    /// <param name="start">Its way in, level and square.</param>
+    /// <param name="length">Metres of road the roll takes.</param>
+    /// <param name="across">How far to the right it leaves, metres, or to the left, negative: it rolls that way.</param>
+    /// <param name="ease">The share of its length at each end over which the turn eases in or out, above 0 and at most 0.5.</param>
+    public CorkscrewCentreline(Frame start, float length, float across, float ease = 0.25f)
+    {
+        if (!(length > 0.0f) || !(ease > 0.0f && ease <= 0.5f) || across == 0.0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(length), "A corkscrew needs a length, an ease above 0 and at most 0.5, and to go across");
+        }
+
+        _start = start;
+        _ease = ease;
+        _sign = MathF.Sign(across);
+        Length = length;
+        TurnDeg = 360.0f / (1.0f - ease);
+
+        // ∫cos ψ and ∫sin ψ from the start, by Simpson's rule a step at a time, in doubles: the exit's place is read
+        // off the last of them, and the sideways it makes is solved from the first.
+        double h = (double)length / Steps;
+        for (int i = 0; i < Steps; i++)
+        {
+            double a = Psi((double)i / Steps);
+            double m = Psi((i + 0.5) / Steps);
+            double b = Psi((double)(i + 1) / Steps);
+            _cos[i + 1] = _cos[i] + (h / 6.0 * (Math.Cos(a) + (4.0 * Math.Cos(m)) + Math.Cos(b)));
+            _sin[i + 1] = _sin[i] + (h / 6.0 * (Math.Sin(a) + (4.0 * Math.Sin(m)) + Math.Sin(b)));
+        }
+
+        double twice = 2.0 * Math.Abs(across) / (length - _cos[Steps]);
+        if (!(twice <= 1.0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(across), $"A corkscrew {length} m long goes at most {MostAcross(length, ease):0.##} m across");
+        }
+
+        double tilt = Math.Asin(twice) / 2.0;
+        _cosTilt = (float)Math.Cos(tilt);
+        _sinTilt = (float)Math.Sin(tilt);
+        TiltDeg = (float)(tilt * (180.0 / Math.PI));
+
+        // The axis, and the way the road starts from it: the way in is cos δ along the one and sin δ along the other.
+        Vector3 f = start.Forward;
+        Vector3 r = start.Right;
+        _axis = Vector3.Normalize((f * _cosTilt) + (r * (_sign * _sinTilt)));
+        _sideways = (f * _sinTilt) - (r * (_sign * _cosTilt));
+
+        double turnRate = 2.0 * Math.PI / (length * (1.0 - ease));
+        RadiusM = (float)(Math.Sin(tilt) / turnRate);
+        HeightM = (float)(Math.Sin(tilt) * _sin[Steps / 2]);
+        ReachM = (float)((length * Math.Cos(tilt) * Math.Cos(tilt)) + (_cos[Steps] * Math.Sin(tilt) * Math.Sin(tilt)));
+        Curvature = (float)(turnRate * Math.Sin(tilt));
+        TwistDegPerM = (float)(turnRate * Math.Cos(tilt) * (180.0 / Math.PI));
+    }
+
+    public float Length { get; }
+
+    public float TurnDeg { get; }
+
+    /// <summary>How far the axis leans off the way in, towards the roll, degrees.</summary>
+    public float TiltDeg { get; }
+
+    /// <summary>How far the road is from the axis through the middle, metres.</summary>
+    public float RadiusM { get; }
+
+    /// <summary>How high the road's middle is over its way in at the top, metres.</summary>
+    public float HeightM { get; }
+
+    /// <summary>How far forward it ends from its way in, metres.</summary>
+    public float ReachM { get; }
+
+    /// <summary>How sharply the road bends towards its up through the middle, 1/m.</summary>
+    public float Curvature { get; }
+
+    /// <summary>How fast it rolls through the middle, degrees a metre.</summary>
+    public float TwistDegPerM { get; }
+
+    /// <summary>The most a corkscrew of a length can go across, metres: with its axis at 45°.</summary>
+    public static float MostAcross(float length, float ease = 0.25f)
+    {
+        var probe = new CorkscrewCentreline(Frame.Level(Vector3.Zero, 0.0f), length, 1e-3f, ease);
+        return (float)((length - probe._cos[Steps]) / 2.0);
+    }
+
+    public Frame FrameAt(float distance)
+    {
+        float d = Math.Clamp(distance, 0.0f, Length);
+        double u = d / Length;
+        double at = u * Steps;
+        int i = Math.Min((int)at, Steps - 1);
+        double t = at - i;
+        float c = (float)(_cos[i] + ((_cos[i + 1] - _cos[i]) * t));
+        float s = (float)(_sin[i] + ((_sin[i + 1] - _sin[i]) * t));
+
+        // Along the axis as far as the way in leans along it; round it, from the start's own up, by the integrals.
+        Vector3 position = _start.Position + (_axis * (d * _cosTilt)) + (_sinTilt * ((_sideways * c) + (_start.Up * s)));
+        var turn = Quaternion.CreateFromAxisAngle(_axis, _sign * (float)Psi(u));
+        return new Frame(position, Vector3.Transform(_start.Forward, turn), Vector3.Transform(_start.Up, turn), Vector3.Transform(_start.Right, turn));
+    }
+
+    /// <summary>How far the frame has turned round the axis at a share of the length, radians: 2π at the end.</summary>
+    private double Psi(double u)
+    {
+        double e = _ease;
+        double done;
+        if (u <= e)
+        {
+            double x = u / e;
+            done = e * x * x * x * (1.0 - (x / 2.0));
+        }
+        else if (u < 1.0 - e)
+        {
+            done = (e / 2.0) + (u - e);
+        }
+        else
+        {
+            double x = (1.0 - u) / e;
+            done = (1.0 - e) - (e * x * x * x * (1.0 - (x / 2.0)));
+        }
+
+        return 2.0 * Math.PI * done / (1.0 - e);
+    }
+}

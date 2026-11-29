@@ -229,10 +229,11 @@ public sealed class Autodriver
         float steer = Math.Clamp(steerDeg / WheelModel.SteerLimitDeg(_spec, speed), -1.0f, 1.0f);
 
         // A loop is driven with the wheels straight (M1c): its road's sideways drift is built for that,
-        // and a heading read off a road pointing at the sky means nothing.
+        // and a heading read off a road pointing at the sky means nothing. A corkscrew is steered, in its road's
+        // own plane: its walls lean gravity across the road, and held straight the car slid down them and fell.
         if (_line.StraightAt(_frontIndex))
         {
-            steer = 0.0f;
+            steer = _line.TwistsAt(_frontIndex) ? SteerInRoadPlane(forward, up, frontOff, forwardSpeed, speed) : 0.0f;
         }
 
         // The slowest the line allows between here and a fraction of a second on; at the end of an open
@@ -293,6 +294,23 @@ public sealed class Autodriver
 
         return new DriveCommand(throttle, brake, steer);
     }
+
+    /// <summary>
+    /// The steering on road that rolls over (a corkscrew, PIECES-PLAN), as the showroom's trials steer every piece: the
+    /// line's direction against the car's, turned about the car's own up so it reads the same on a wall or upside down,
+    /// and a pull onto the line from the front axle. Its road never bends across itself, so nothing to lead the turn with.
+    /// </summary>
+    private float SteerInRoadPlane(Vector3 forward, Vector3 up, float frontOff, float forwardSpeed, float speed)
+    {
+        Vector3 lineForward = _line.ForwardAt(_frontIndex);
+        float heading = MathF.Atan2(Vector3.Dot(Vector3.Cross(forward, lineForward), -up), Vector3.Dot(forward, lineForward));
+        float pull = MathF.Atan(-RollPullGain * frontOff / MathF.Max(forwardSpeed, 5.0f));
+        float steerDeg = (heading + pull) * (180.0f / MathF.PI);
+        return Math.Clamp(steerDeg / WheelModel.SteerLimitDeg(_spec, speed), -1.0f, 1.0f);
+    }
+
+    /// <summary>How hard <see cref="SteerInRoadPlane"/> pulls the front axle onto the line: the trials' gain.</summary>
+    private const float RollPullGain = 2.0f;
 
     /// <summary>How far ahead of a sample the wheels go straight (a loop), metres, up to <see cref="LoopApproachM"/>; that or more if not.</summary>
     private float DistanceToStraight(int from)

@@ -115,7 +115,7 @@ public static class Rocks
             float half = piece.Def.WidthM / 2.0f;
             foreach (ICentreline c in piece.Road().Pieces)
             {
-                if (c is LoopCentreline)
+                if (c is LoopCentreline or CorkscrewCentreline)
                 {
                     continue;
                 }

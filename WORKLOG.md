@@ -2,6 +2,71 @@
 
 Newest first. What happened and why; findings worth keeping.
 
+## 2026-11-30 — The corkscrew (PIECES-PLAN, P5)
+
+His *"Go on to the corkscrew"*. The plan's: *"a barrel roll: the road turns once round an axis above it, the car upside
+down halfway ... the risk is how the suspension takes the roll coming in"*. The risk was the whole story.
+
+**The road.** A `corkscrew` step, drawn by `CorkscrewCentreline`: the road's whole frame turns once round one fixed, level
+axis, tilted δ off its way in towards the roll, at a rate eased in and out by smoothstep (a quarter of its length each
+end). The turn's share across the road bends it towards its own up and its share along the road rolls it, always in the
+same ratio, so **the road never bends across itself**: through the middle it's a helix, and its frames are a rotation of
+its first, worked out in closed form, its position from two integrals tabled in doubles. A test samples it every half
+metre: its bend across the road is under a thousandth of a metre⁻¹ everywhere.
+
+**Finding 1: such a roll goes sideways**, about its circumference, as a drum rolled along the ground does. It can't come
+back in line without bending across itself (the tangent's sideways part runs round a convex loop that starts at nothing,
+so it can't average to nothing). So like the loop it leaves beside its way in, and the tilt is solved for the distance
+across: `sin 2δ = 2 · across / (length − ∫cos ψ)`. It ends level and square to a tenth of a millimetre. In line would
+have needed S-bends turning about 20° each way.
+
+**Finding 2: the stock car can't take a quick roll.** The first corkscrew went a tile across on 2 × 4 tiles, 80 m of roll,
+7 m tall. In `pieces2` it threw the car off at almost every speed from 60 to 140 km/h. A tick-by-tick trace showed why.
+The road rolled 5.6° a metre, so between the axles (2.6 m) it rolled 14°: front left and rear right sank into their bump
+stops, while front right and rear left hung with nothing on them, and the car rode on one diagonal until it fell. Warp
+is the road's roll between the axles times the track: 0.43 m there, against springs pressed 0.1 m a g. Speed doesn't help
+the twist, which is per metre, but the harder the car is pressed into the road the further its springs can twist. So the
+roll must be slow and bend hard. Tried with the trials steering:
+
+| Across | Roll | Twist | Tall | Through at |
+|---|---|---|---|---|
+| 20 m | 80 m | 5.6°/m | 7.1 m | 127 km/h only |
+| 40 m | 120 m | 3.4°/m | 15.6 m | **99 to 137 km/h**, within 1.3 m of the middle |
+| 40 m | 140 m | 3.1°/m | 14.7 m | 127 and 137 only (bent less, too light over the top) |
+| 60 m | 160 m | 2.2°/m | 26.9 m | 108 to 137 |
+
+**Finding 3: it's steered.** Its walls lean gravity across the road, about 0.9 g, which straight wheels only hold by
+sliding. With them held straight, as the loop's are, the gentler corkscrews slid 1.5 m down a wall and fell near the top.
+Steered down the middle, as the showroom's trials steer every other piece (the trial's steering already works in the
+road's own plane, about the car's up), they came through. **The autodriver now steers a corkscrew** in its road's plane
+(`SteerInRoadPlane`, on samples `RacingLine.TwistsAt`, which `TrackRacing` sets on a corkscrew's road). Corkscrew samples
+are also `StraightAt`, like the loop's, for the line's bend, the slide meter and the run-in; the loop is still held
+straight. Nothing changes on any track without a corkscrew, so **its version stays 2**: bumping it would have counted
+every profile sweep he has as unprofiled.
+
+**`base:corkscrew`**: 3 × 5 tiles, 120 m of roll leaving 40 m to the right (to the left mirrored), 15.6 m tall, a radius of
+7.4 m through the middle, an 8 m road like the loop's, on a thin slab and a flat pad as the loop is, never stacked, no
+rocks. **Hint 105-125 km/h.** `pieces2` takes it at 80-140, steered: it falls at 79 and 89 (too slow for the top), and is
+through at 99 to 137, at most 0.6-1.3 m off its middle, out exactly on its exit road. The autodriver drives a sprint
+through it and its mirror image clean at 70, 80 and 90%, at most 0.8 m off its line, and the stock car profiles clean
+there from 50 to 100% (19.20 s). Its road's lower edge dips up to 0.25 m into the ground as the roll begins, which a flat
+road wrapped round a drum must (narrower doesn't clear it: 6 m still dips 0.09). It shows as a jagged edge where the
+road meets the sand. The showroom has it at station 34, past the east edge, with a 140 m run-up; the palette after the
+climbing corners.
+
+**Checks**: 456 tests. Ten are new:
+- the corkscrew leaves level and square two tiles over, upside down at 15.6 m;
+- it never bends across itself, at three sizes;
+- it refuses a roll too short for its distance across, and a step too short for its roll;
+- a sprint lays through it, its roll steered at its hint, nothing stacked over it;
+- the autodriver steers back to the line on its wall and upside down, but not in the loop;
+- the editor lays on from its end.
+
+Main had moved under this slice (banks through a joint, the autodriver's braking), so every baseline was taken afresh
+from `8292e50` in a scratch checkout. The headless check is clean. The other seventeen oracles are identical, and
+`pieces2` is main's line with the corkscrew's seven trials after it. Every fingerprint (the game's tracks, his 17 now
+and the 42 of the earlier copy) matches main's. 1000 seeds are identical apart from their timings.
+
 ## 2026-11-30 — The profile viewer on an empty folder
 
 The autodriver's change left his profiles folder empty, and one viewer test failed on it, so `build.cmd` wouldn't build.

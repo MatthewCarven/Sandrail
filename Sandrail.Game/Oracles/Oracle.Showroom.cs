@@ -43,9 +43,9 @@ public partial class Oracle
     public static bool NeedsShowroom(string kind) => kind is Pieces or Pieces2;
 
     /// <summary>
-    /// A loop, a jump or a slope as M2b drove them; the crossing driven under its deck; a corner held at a speed; or a
-    /// piece that throws the car off its own road (the hump, the tabletop), held to its top and coasted from there; or a
-    /// surface straight braked, or pulled down at full throttle, from a speed.
+    /// A loop (or the corkscrew, steered), a jump or a slope as M2b drove them; the crossing driven under its deck; a
+    /// corner held at a speed; or a piece that throws the car off its own road (the hump, the tabletop), held to its top
+    /// and coasted from there; or a surface straight braked, or pulled down at full throttle, from a speed.
     /// </summary>
     private enum TrialKind { Loop, Jump, Slope, Under, Corner, Fly, Brake, Pull }
 
@@ -162,6 +162,13 @@ public partial class Oracle
         new("base:corner-50-down", 70.0f, TrialKind.Corner),
         new("base:corner-50-down", 75.0f, TrialKind.Corner),
         new("base:corner-50-down", 80.0f, TrialKind.Corner),
+        new("base:corkscrew", 80.0f, TrialKind.Loop),
+        new("base:corkscrew", 90.0f, TrialKind.Loop),
+        new("base:corkscrew", 100.0f, TrialKind.Loop),
+        new("base:corkscrew", 110.0f, TrialKind.Loop),
+        new("base:corkscrew", 120.0f, TrialKind.Loop),
+        new("base:corkscrew", 130.0f, TrialKind.Loop),
+        new("base:corkscrew", 140.0f, TrialKind.Loop),
     ];
 
     private static readonly PieceTrial[] Trials =
@@ -200,6 +207,9 @@ public partial class Oracle
     private float _trialLandedPitch;
     private float? _trialLandedAt;
     private readonly List<string> _trialFigures = new();
+
+    /// <summary>How far the car ran from the road's middle in a corkscrew, steered in the road's own plane as every piece but the loop is.</summary>
+    private float _trialWidest;
 
     /// <summary>A flying trial's top (the hump's crest, the tabletop's lip), the piece's way forward, and how far past the top each of its road's steps ends.</summary>
     private System.Numerics.Vector3 _flyTakeOff;
@@ -300,16 +310,25 @@ public partial class Oracle
             _trialSlowestTop = MathF.Min(_trialSlowestTop, Car.LinearVelocity.Length());
         }
 
+        // A corkscrew's road leans the car over its walls, which a loop's never does: how far it ran from the middle there.
+        bool corkscrew = trial.Piece == "base:corkscrew";
+        if (corkscrew && _trialInAt is not null && along <= _trialMainEnd && Car.GroundedCount >= 2)
+        {
+            _trialWidest = MathF.Max(_trialWidest, MathF.Abs(_trialLine!.LateralOffset(Math.Max(_trialHint, 0), Car.GlobalPosition.ToCore())));
+        }
+
+        string name = corkscrew ? "corkscrew" : "loop";
+        string widest = corkscrew ? $", at most {_trialWidest:F1} m off its middle" : string.Empty;
         int tps = GameClock.TicksPerSecond;
         if (_trialInAt is not null && along > _trialMainEnd + 10.0f && up.Y > 0.8f && Car.GroundedCount >= 2)
         {
             float off = _trialLine!.LateralOffset(_trialHint, Car.GlobalPosition.ToCore());
             string top = _trialSlowestTop < float.MaxValue ? $"{_trialSlowestTop * 3.6f:F0} km/h" : "never upside down";
-            _trialFigures.Add($"loop: in at {_trialInSpeed * 3.6f:F0} km/h, THROUGH, {off:+0.0;-0.0} m off its exit road, slowest over the top {top}");
+            _trialFigures.Add($"{name}: in at {_trialInSpeed * 3.6f:F0} km/h, THROUGH{widest}, {off:+0.0;-0.0} m off its exit road, slowest over the top {top}");
         }
         else if (_trialAirRun > tps)
         {
-            _trialFigures.Add($"loop: in at {_trialInSpeed * 3.6f:F0} km/h, FELL OFF, {Car.GlobalPosition.Y:F1} m up");
+            _trialFigures.Add($"{name}: in at {_trialInSpeed * 3.6f:F0} km/h, FELL OFF{widest}, {Car.GlobalPosition.Y:F1} m up");
         }
     }
 
@@ -599,6 +618,7 @@ public partial class Oracle
         _trialUpAt = null;
         _trialLandedAt = null;
         _trialSlowestTop = float.MaxValue;
+        _trialWidest = 0.0f;
         _trialAirTicks = 0;
         _trialAirRun = 0;
         _trialFrom = Time;
@@ -660,6 +680,7 @@ public partial class Oracle
         "base:corner-50" => "50 m corner",
         "base:corner-50-up" => "50 m corner up two levels",
         "base:corner-50-down" => "50 m corner down two levels",
+        "base:corkscrew" => "corkscrew",
         _ => trial.Piece,
     };
 }

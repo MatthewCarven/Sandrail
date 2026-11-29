@@ -79,10 +79,10 @@ public static class Bed
             float halfWidth = piece.Def.WidthM / 2.0f;
             foreach (ICentreline c in piece.Road().Pieces)
             {
-                // A loop stands on a flat pad at its foot's height (M3c): its road, upside down and all, stamped
+                // A loop or a corkscrew stands on a flat pad at its foot's height (M3c): its road, upside down and all, stamped
                 // straight down onto it. Generated ground under a loop would otherwise come up through it.
                 Vector3 baseAt = piece.Start.Position;
-                bool loop = c is LoopCentreline;
+                bool loop = c is LoopCentreline or CorkscrewCentreline;
                 int steps = Math.Max(1, (int)MathF.Ceiling(c.Length / SampleM));
                 for (int k = 0; k <= steps; k++)
                 {

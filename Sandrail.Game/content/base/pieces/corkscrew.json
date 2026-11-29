@@ -1,0 +1,9 @@
+{
+  "id": "base:corkscrew",
+  "name": "Corkscrew",
+  "tiles": [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2], [0, 3], [1, 3], [2, 3], [0, 4], [1, 4], [2, 4]],
+  "out": { "tile": [2, 4], "side": "front" },
+  "path": [{ "corkscrew": { "roll": 120, "across": 40, "length": 100 } }],
+  "widthM": 8,
+  "speedKmh": [105, 125]
+}

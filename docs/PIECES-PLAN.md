@@ -332,6 +332,32 @@ road between back-to-back corners and falls, where the same corners on the level
 the road isn't a moment off it but a fall, as on the crossover, which is clean to 80%. Levers: the rise's ease
 (smoothstep's ends bend at 6 × rise / length²), more levels or a banked climbing corner.
 
+## P5: the corkscrew
+
+**Built 2026-11-30**, his *"Go on to the corkscrew"*: a piece file and Core code; 10 tests, worklog that date. **A
+`corkscrew` step** (`CorkscrewCentreline`): the road's whole frame turns once round one fixed, level axis tilted off its
+way in, eased in and out by smoothstep, so it only ever bends towards its own up and never across itself, a helix through
+the middle. **Two departures from the table, both forced:**
+
+- **It leaves to the side, not in line.** A roll that never bends across itself goes sideways about its circumference, as
+  a drum rolled along the ground does (a convex hodograph can't average to nothing), so like the loop it leaves beside
+  its way in, and its tilt is solved for the distance across. In line would need S-bends turning 20° each way.
+- **It's big: 3 × 5 tiles, 40 m across, 15.6 m tall.** The first, a tile across on 2 × 4 and 7 m tall, threw the car off
+  at almost every speed. The road twisted 5.6° a metre, 14° between the axles, and the stock car's springs can't twist
+  that far. Two diagonal wheels hung, it rode on the other two at their bump stops, and fell. A roll must twist gently and
+  bend hard, since the harder the springs are pressed the further they can twist: 360° over 120 m of road (3.4° a metre),
+  bent to press the car into the road at 1.4 g over the top at its hint, goes two tiles across. Longer and gentler was
+  worse (140 m, bent less, fell over the top at every speed under 127). **And it's steered**: its walls lean gravity across the road, and with the wheels held
+  straight, as in the loop, the car slid down them and fell. The autodriver steers it in the road's own plane
+  (`RacingLine.TwistsAt`, `SteerInRoadPlane`), as the showroom's trials steer every piece; the loop is held straight as
+  before.
+
+**Measured** by `pieces2`, the speed held and steered down the middle: through at 99 to 137 km/h, at most 0.6-1.3 m off its
+middle and out exactly on its exit road; at 79 and 89 too slow for the top. **Hint 105-125.** The autodriver drives a
+sprint through it and its mirror image clean at 70, 80 and 90%, at most 0.8 m off its line. Levers: the roll's length (its
+twist), the distance across (its radius and height), the ease, the road's width (its edges dip up to 0.3 m into the ground
+where the roll begins, as a flat road wrapped round a drum must).
+
 ## P1 onward: the shortlist, a slice each
 
 In the order decisions 2 and 3 give. Each slice: the piece files; Core support with tests where it needs

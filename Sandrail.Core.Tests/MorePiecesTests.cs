@@ -428,4 +428,155 @@ public class MorePiecesTests
         Assert.Equal(new Placement("base:straight", new Tile(12, 21), 0, (int)Compass.South, false), next);
         Assert.Null(editor.Fits(next!));
     }
+
+    /// <summary>
+    /// The corkscrew rolls once and leaves level and square two tiles to the side, as the loop leaves one: a straight, the
+    /// roll, the same straight. Upside down at the top, about 15.6 m up; mirrored, it rolls the other way and leaves to the left.
+    /// </summary>
+    [Theory]
+    [InlineData(false, 12)]
+    [InlineData(true, 8)]
+    public void TheCorkscrewRollsOnceAndLeavesTwoTilesOver(bool mirrored, int column)
+    {
+        PlacedPiece cork = Placed("corkscrew", 10, 20, mirrored);
+        Assert.True(cork.PathMisfitM() <= PieceDef.FitM, $"misses its way out by {cork.PathMisfitM() * 1000.0f:F2} mm");
+        Assert.Equal(new Tile(column, 16), cork.Out.Tile);
+        Assert.Equal(Compass.North, cork.Out.Facing);
+
+        IReadOnlyList<ICentreline> road = cork.Road().Pieces;
+        Assert.Equal(3, road.Count);
+        var roll = Assert.IsType<CorkscrewCentreline>(road[1]);
+        Assert.Equal(road[0].Length, road[2].Length, 4);
+        Assert.InRange(roll.HeightM, 15.0f, 16.0f);
+
+        Frame top = roll.FrameAt(roll.Length / 2.0f);
+        Assert.Equal(-1.0f, top.Up.Y, 4);
+        Assert.Equal(roll.HeightM, top.Position.Y - cork.Start.Position.Y, 3);
+        Frame quarter = roll.FrameAt(roll.Length / 4.0f);
+        Assert.True(Vector3Dot(quarter.Up, cork.Start.Right) * (mirrored ? -1.0f : 1.0f) > 0.5f, "rolls the wrong way");
+    }
+
+    /// <summary>
+    /// The corkscrew's road only ever bends towards its own up, never across itself, so nothing in its shape asks for
+    /// steering: sampled every half metre, its bend across the road is nothing, and through the middle its bend towards the
+    /// road's up is the roll's curvature.
+    /// </summary>
+    [Theory]
+    [InlineData(80.0f, 20.0f, 0.25f)]
+    [InlineData(120.0f, 40.0f, 0.25f)]
+    [InlineData(70.0f, -20.0f, 0.4f)]
+    public void TheCorkscrewOnlyBendsTowardsItsUp(float length, float across, float ease)
+    {
+        var roll = new CorkscrewCentreline(Frame.Level(new System.Numerics.Vector3(3.0f, 2.0f, -7.0f), 30.0f), length, across, ease);
+        const float H = 0.05f;
+        for (float s = H; s <= length - H; s += 0.5f)
+        {
+            Frame f = roll.FrameAt(s);
+            System.Numerics.Vector3 bend = (roll.FrameAt(s + H).Forward - roll.FrameAt(s - H).Forward) / (2.0f * H);
+            Assert.True(MathF.Abs(Vector3Dot(bend, f.Right)) < 1e-3f, $"bends {Vector3Dot(bend, f.Right):F4}/m across the road at {s:F1} m");
+            Assert.True(Vector3Dot(bend, f.Up) > -1e-3f, $"bends away from its up at {s:F1} m");
+        }
+
+        Frame middle = roll.FrameAt(length / 2.0f);
+        System.Numerics.Vector3 atMiddle = (roll.FrameAt((length / 2.0f) + H).Forward - roll.FrameAt((length / 2.0f) - H).Forward) / (2.0f * H);
+        Assert.Equal(roll.Curvature, Vector3Dot(atMiddle, middle.Up), 3);
+
+        Frame end = roll.FrameAt(length);
+        Frame start = roll.FrameAt(0.0f);
+        Assert.Equal(across, Vector3Dot(end.Position - start.Position, start.Right), 3);
+        Assert.Equal(0.0f, end.Position.Y - start.Position.Y, 3);
+        Assert.True(Vector3Angle(end.Forward, start.Forward) < 1e-3f && Vector3Angle(end.Up, start.Up) < 1e-3f);
+    }
+
+    /// <summary>A corkscrew can't go further across than its axis at 45° takes it, and its step must be long enough for its roll.</summary>
+    [Fact]
+    public void ACorkscrewRefusesWhatItCantMake()
+    {
+        Assert.Equal(30.2f, CorkscrewCentreline.MostAcross(80.0f), 1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CorkscrewCentreline(Frame.Level(default, 0.0f), 60.0f, 40.0f));
+        PieceDef cork = Catalogue.Value.Find("base:corkscrew")!;
+        CorkscrewStep step = cork.Path[0].Corkscrew!;
+        Assert.Contains((cork with { Path = [new PathStep { Corkscrew = step with { Across = 60.0f } }] }).Problems(), p => p.Contains("goes at most"));
+        Assert.Contains((cork with { Path = [new PathStep { Corkscrew = step with { Length = 80.0f } }] }).Problems(), p => p.Contains("its roll needs"));
+    }
+
+    /// <summary>
+    /// A sprint through the corkscrew lays, its roll steered in its own plane at the piece's hint, and nothing stacks over
+    /// it, as nothing stacks over the loop.
+    /// </summary>
+    [Fact]
+    public void ASprintRollsThroughTheCorkscrew()
+    {
+        var track = new Track
+        {
+            Id = "test:corkscrew",
+            Name = "Corkscrew",
+            Pieces = [P("start", 10, 27), P("straight", 10, 26), P("corkscrew", 10, 25), P("straight", 12, 20), P("finish", 12, 19)],
+        };
+        LaidTrack laid = track.Lay(Catalogue.Value);
+        Assert.Empty(laid.Problems);
+        Assert.Equal(5, laid.Route.Count);
+        Assert.True(TrackRacing.IsStunt(laid.Route[2].Def));
+
+        CarSpec spec = CarSpec.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "content", "base", "cars", "buggy.json")));
+        RacingLine line = laid.CentreLine(spec);
+        int[] rolling = Enumerable.Range(0, line.Count).Where(line.StraightAt).ToArray();
+        Assert.InRange(rolling.Length, 55, 65);
+        Assert.All(rolling, i => Assert.True(line.TwistsAt(i)));
+        Assert.Equal(rolling.Length, Enumerable.Range(0, line.Count).Count(line.TwistsAt));
+        Assert.All(rolling, i => Assert.Equal(115.0f / 3.6f, line.HintAt(i), 3));
+
+        PlacedPiece over = new(Catalogue.Value.Find("base:straight")!, new Placement("base:straight", new Tile(10, 23), 4, (int)Compass.East, false));
+        Stack stack = Stacking.Of(laid.Route[2], over, new Tile(10, 23));
+        Assert.True(stack.Overlap);
+        Assert.False(stack.Clear);
+    }
+
+    /// <summary>
+    /// The autodriver steers in a corkscrew, in the road's own plane, where it holds the loop's wheels straight: a car a
+    /// metre right of the line on the corkscrew's wall, square to it, is steered left, back to it, whichever way the road
+    /// faces; in the loop it isn't steered at all.
+    /// </summary>
+    [Fact]
+    public void TheAutodriverSteersBackToTheLineOnTheCorkscrewsWall()
+    {
+        CarSpec spec = CarSpec.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "content", "base", "cars", "buggy.json")));
+        DriveCommand At(string piece, int column, int row, float share, int next)
+        {
+            var track = new Track
+            {
+                Id = "test:roll",
+                Name = "Roll",
+                Pieces = [P("start", column, row + 2), P("straight", column, row + 1), P(piece, column, row), P("straight", next, row - 5), P("finish", next, row - 6)],
+            };
+            LaidTrack laid = track.Lay(Catalogue.Value);
+            Assert.Empty(laid.Problems);
+            RacingLine line = laid.RouteLine(spec);
+            int i = Enumerable.Range(0, line.Count).Where(line.StraightAt).ElementAt((int)(share * Enumerable.Range(0, line.Count).Count(line.StraightAt)));
+            System.Numerics.Vector3 right = System.Numerics.Vector3.Normalize(System.Numerics.Vector3.Cross(line.ForwardAt(i), line.UpAt(i)));
+            System.Numerics.Vector3 at = line.PositionAt(i) + right + (line.UpAt(i) * 0.6f) - (line.ForwardAt(i) * (spec.WheelbaseM / 2.0f));
+            var driver = new Autodriver(line, spec);
+            return driver.Drive(at, line.ForwardAt(i), line.UpAt(i), line.ForwardAt(i) * 30.0f, 0.0f);
+        }
+
+        Assert.True(At("corkscrew", 10, 25, 0.3f, 12).Steer < -0.05f, "not steered back on the wall");
+        Assert.True(At("corkscrew", 10, 25, 0.5f, 12).Steer < -0.05f, "not steered back upside down");
+        Assert.Equal(0.0f, At("loop", 10, 25, 0.5f, 11).Steer);
+    }
+
+    /// <summary>The editor lays onto a corkscrew's end as onto the loop's: the road goes on north from two tiles over.</summary>
+    [Theory]
+    [InlineData(false, 12)]
+    [InlineData(true, 8)]
+    public void TheEditorLaysOnFromACorkscrew(bool mirrored, int column)
+    {
+        var editor = new TrackEditor(TrackEditor.Empty(), Catalogue.Value);
+        Assert.Null(editor.Place(new Placement("base:corkscrew", new Tile(10, 20), 0, (int)Compass.North, mirrored)));
+        WorldConnector end = Assert.Single(editor.OpenEnds());
+        Placement? next = editor.Next(end, "base:straight", false, out _);
+        Assert.Equal(new Placement("base:straight", new Tile(column, 15), 0, (int)Compass.North, false), next);
+        Assert.Null(editor.Fits(next!));
+    }
+
+    private static float Vector3Dot(System.Numerics.Vector3 a, System.Numerics.Vector3 b) => System.Numerics.Vector3.Dot(a, b);
 }

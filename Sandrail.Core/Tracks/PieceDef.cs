@@ -159,7 +159,34 @@ public sealed record LoopStep
     }
 }
 
-/// <summary>One step of a piece's road. Exactly one of the four is given.</summary>
+/// <summary>
+/// A corkscrew that fits the grid (PIECES-PLAN): a straight, the roll as <see cref="CorkscrewCentreline"/> draws it, and
+/// the same straight again, so it's entered and left square to the grid, <see cref="Across"/> to the right (the left,
+/// mirrored), as the loop is.
+/// </summary>
+/// <remarks>
+/// It leaves to the side because a roll that never bends across itself goes sideways, about its circumference, as a drum
+/// rolled along the ground does: so the roll is solved to go exactly <see cref="Across"/>, and its radius follows.
+/// </remarks>
+public sealed record CorkscrewStep
+{
+    /// <summary>Metres of road the roll itself takes: the longer, the gentler its twist and its bend, and the faster it's taken.</summary>
+    public float Roll { get; init; }
+
+    /// <summary>How far to the side it leaves: whole tiles, to leave by a tile's edge. It rolls that way.</summary>
+    public float Across { get; init; }
+
+    /// <summary>The share of the roll at each end over which it eases in from straight and flat, and out again.</summary>
+    public float Ease { get; init; } = 0.25f;
+
+    /// <summary>How far forward the whole step goes: the roll in the middle, a straight before it and after making up the rest.</summary>
+    public float Length { get; init; }
+
+    /// <summary>How far forward the roll itself goes.</summary>
+    internal float Reach() => new CorkscrewCentreline(Frame.Level(Vector3.Zero, 0.0f), Roll, Across, Ease).ReachM;
+}
+
+/// <summary>One step of a piece's road. Exactly one of the five is given.</summary>
 public sealed record PathStep
 {
     /// <summary>A straight, metres, in whatever direction the road faces, so after a pitch it climbs.</summary>
@@ -170,6 +197,11 @@ public sealed record PathStep
     public TurnStep? Turn { get; init; }
 
     public LoopStep? Loop { get; init; }
+
+    public CorkscrewStep? Corkscrew { get; init; }
+
+    /// <summary>Whether a step turns the car over (a loop, a corkscrew): a method, so it's in no piece's fingerprint.</summary>
+    public bool TurnsOver() => Loop is not null || Corkscrew is not null;
 }
 
 /// <summary>
@@ -352,11 +384,28 @@ public sealed record PieceDef
 
     private static void StepProblems(PathStep step, string at, List<string> problems)
     {
-        int given = (step.Line is null ? 0 : 1) + (step.Pitch is null ? 0 : 1) + (step.Turn is null ? 0 : 1) + (step.Loop is null ? 0 : 1);
+        int given = (step.Line is null ? 0 : 1) + (step.Pitch is null ? 0 : 1) + (step.Turn is null ? 0 : 1) + (step.Loop is null ? 0 : 1)
+            + (step.Corkscrew is null ? 0 : 1);
         if (given != 1)
         {
-            problems.Add($"{at} must be exactly one of line, pitch, turn or loop");
+            problems.Add($"{at} must be exactly one of line, pitch, turn, loop or corkscrew");
             return;
+        }
+
+        if (step.Corkscrew is CorkscrewStep cork)
+        {
+            if (!(cork.Roll > 0.0f && cork.Roll <= 1000.0f && cork.Across > 0.0f && cork.Ease > 0.0f && cork.Ease <= 0.5f))
+            {
+                problems.Add($"{at}.corkscrew needs a roll above 0, across above 0, and an ease above 0 and at most 0.5");
+            }
+            else if (!(cork.Across <= CorkscrewCentreline.MostAcross(cork.Roll, cork.Ease)))
+            {
+                problems.Add($"{at}.corkscrew.across is {cork.Across}, and a roll of {cork.Roll} m goes at most {CorkscrewCentreline.MostAcross(cork.Roll, cork.Ease):0.##} m across");
+            }
+            else if (!(cork.Length >= cork.Reach() && cork.Length <= 10_000.0f))
+            {
+                problems.Add($"{at}.corkscrew.length is {cork.Length}, and its roll needs {cork.Reach():0.##} m");
+            }
         }
 
         if (step.Line is float line && !(line > 0.0f && line <= 1000.0f))

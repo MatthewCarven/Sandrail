@@ -38,15 +38,16 @@ public sealed class RacingLine
     private readonly float[] _cap;
     private readonly float[] _grip;
     private readonly bool[] _rollBank;
+    private readonly bool[] _twists;
 
     /// <summary>The road's centreline as a line.</summary>
     /// <param name="closed">A lap: the last sample runs on into the first.</param>
     public RacingLine(IReadOnlyList<ICentreline> pieces, bool closed, float stepM = 1.0f)
-        : this(Sample(pieces, closed, stepM), closed, new float[SampleCount(pieces, closed, stepM)], null, null, null, null, null)
+        : this(Sample(pieces, closed, stepM), closed, new float[SampleCount(pieces, closed, stepM)], null, null, null, null, null, null)
     {
     }
 
-    private RacingLine((Vector3[] Position, Vector3[] Forward, Vector3[] Up, Vector3[] Right, int[] Piece) s, bool closed, float[] offset, float[]? hint, bool[]? straight, float[]? cap, float[]? grip, bool[]? rollBank)
+    private RacingLine((Vector3[] Position, Vector3[] Forward, Vector3[] Up, Vector3[] Right, int[] Piece) s, bool closed, float[] offset, float[]? hint, bool[]? straight, float[]? cap, float[]? grip, bool[]? rollBank, bool[]? twists)
     {
         _position = s.Position;
         _forward = s.Forward;
@@ -60,6 +61,7 @@ public sealed class RacingLine
         _cap = cap ?? Enumerable.Repeat(float.PositiveInfinity, _position.Length).ToArray();
         _grip = grip ?? Enumerable.Repeat(1.0f, _position.Length).ToArray();
         _rollBank = rollBank ?? new bool[_position.Length];
+        _twists = twists ?? new bool[_position.Length];
 
         _distance = new float[Count];
         for (int i = 1; i < Count; i++)
@@ -132,6 +134,12 @@ public sealed class RacingLine
     public bool StraightAt(int i) => _straight[i];
 
     /// <summary>
+    /// Whether the road here rolls over (a corkscrew), and is steered in its own plane rather than held straight: its
+    /// walls lean gravity across the road, which straight wheels can't hold.
+    /// </summary>
+    public bool TwistsAt(int i) => _twists[i];
+
+    /// <summary>
     /// The same line, with the stunts on it marked: where a speed hint holds, m/s (NaN for none), where the
     /// wheels are held straight, and where the speed is capped below what the bend allows (a crest, m/s;
     /// infinity for none); the share of the car's grip the road lends at each sample (its surface's, 1
@@ -142,7 +150,8 @@ public sealed class RacingLine
     /// with any bank, and reading the bank from it took a 5.5° climb for 5.5° of bank, planning the corner 5% too fast. Its
     /// right tips with the bank alone. Everywhere else the bank is read from the up as it always was, to the last bit.
     /// </param>
-    public RacingLine WithStunts(Func<int, float> hintMps, Func<int, bool> straight, Func<int, float>? capMps = null, Func<int, float>? gripShare = null, Func<int, bool>? bankFromRoll = null) => new(
+    /// <param name="twists">Where the road rolls over, a corkscrew: held to the line in the road's own plane (<see cref="TwistsAt"/>).</param>
+    public RacingLine WithStunts(Func<int, float> hintMps, Func<int, bool> straight, Func<int, float>? capMps = null, Func<int, float>? gripShare = null, Func<int, bool>? bankFromRoll = null, Func<int, bool>? twists = null) => new(
         ((Vector3[])_position.Clone(), (Vector3[])_forward.Clone(), (Vector3[])_up.Clone(), (Vector3[])_right.Clone(), (int[])_piece.Clone()),
         Closed,
         (float[])_offset.Clone(),
@@ -150,7 +159,8 @@ public sealed class RacingLine
         Enumerable.Range(0, Count).Select(straight).ToArray(),
         capMps is null ? null : Enumerable.Range(0, Count).Select(capMps).ToArray(),
         gripShare is null ? null : Enumerable.Range(0, Count).Select(gripShare).ToArray(),
-        bankFromRoll is null ? null : Enumerable.Range(0, Count).Select(bankFromRoll).ToArray());
+        bankFromRoll is null ? null : Enumerable.Range(0, Count).Select(bankFromRoll).ToArray(),
+        twists is null ? null : Enumerable.Range(0, Count).Select(twists).ToArray());
 
     /// <summary>The most the speed plan allows here whatever the bend, m/s: a crest's, or infinity.</summary>
     public float CapAt(int i) => _cap[i];
@@ -261,7 +271,7 @@ public sealed class RacingLine
         }
 
         return new RacingLine((at, forward, (Vector3[])_up.Clone(), (Vector3[])_right.Clone(), (int[])_piece.Clone()), Closed, offset,
-            (float[])_hint.Clone(), (bool[])_straight.Clone(), (float[])_cap.Clone(), (float[])_grip.Clone(), (bool[])_rollBank.Clone());
+            (float[])_hint.Clone(), (bool[])_straight.Clone(), (float[])_cap.Clone(), (float[])_grip.Clone(), (bool[])_rollBank.Clone(), (bool[])_twists.Clone());
     }
 
     /// <summary>

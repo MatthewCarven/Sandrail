@@ -230,11 +230,12 @@ in the headers), change numbers in a `-Spec` variant, run the oracles, and only 
   `Cars/` holds `CarSpec`, `Surfaces`, the `Wings` (parts, by ID) and `WheelModel`, the car's laws as
   plain functions, and `RandomCars` (2026-11-26: a car from a seed through `Hash64`, around another car, each number
   in the ticked groups within a spread of its own, on its slider's steps, `Tunable.OnStep`). `Pieces/` is
-  the road: `Frame`, the centrelines (line, pitch, banked turn, a turn with gradual ends, a turn that climbs, loop), `Chain`, `Profile`, the `Sweep`
+  the road: `Frame`, the centrelines (line, pitch, banked turn, a turn with gradual ends, a turn that climbs, loop, corkscrew), `Chain`, `Profile`, the `Sweep`
   mesher and the `TestGroundLayout`. `Driving/` is the autodriver: `RacingLine` (samples, curvature,
   bank, each sample's surface grip, two speed plans, `SpeedProfile`, the generator's, and `DrivingProfile`, the
   autodriver's since 2026-11-29, braking from the car's real stopping power, and `MinimumCurvature`, the racing line inside
-  the wheels' room) and `Autodriver` (a front-axle Stanley tracker with yaw damping and slip guards, braking as hard as its
+  the wheels' room) and `Autodriver` (a front-axle Stanley tracker with yaw damping and slip guards, wheels straight in a loop and
+  steering a corkscrew in its road's own plane, braking as hard as its
   plan; its `Version`, 2, is in every profile row and profile ghost); `LapTimer`, which times laps
   line to line for the game and the lap oracle alike; and `StuckWatch`, the auto-respawn's rule.
   `Tracks/` is M2's grid: `TrackGrid` (32 × 32 tiles of 20 m, levels of 2.5 m, on the plain),
@@ -428,7 +429,14 @@ turn step's `rise` (`ClimbingCentreline`, the level turn lifted by smoothstep an
 down a level and a 50 m corner up or down two levels, a crossing's height in one corner, holding what their level twins
 do; the autodriver's plan reads a climbing corner's bank from its roll, since its up tips back with the climb
 (`bankFromRoll`; everywhere else as before, to the bit), and a sprint that climbs, crosses over itself and comes down is
-clean at 70 and 80%. Next: the corkscrew. The generator stays version 1.
+clean at 70 and 80%. **P5, the corkscrew, is built** (2026-11-30): a `corkscrew` step (`CorkscrewCentreline`, the
+road's frame turning once round one level axis, so it never bends across itself), which like the loop leaves to the side,
+since such a roll goes sideways about its circumference. **It's big, 3 × 5 tiles, 40 m across and 15.6 m tall**, because
+the stock car's springs can't twist with a road that rolls more than about 3.4° a metre: a one-tile corkscrew threw it off
+on two diagonal wheels. It's steered (its walls lean gravity across the road), and the autodriver steers it in the
+road's own plane (`RacingLine.TwistsAt`), the loop held straight as before; clean in `pieces2` at 99 to 137 km/h (hint
+105-125), and the autodriver clean through it both ways at 70 to 90%. That's the list he picked built: **a last play** is
+his, then the new pieces into the generator when he says. The generator stays version 1.
 **Banks through a joint are built** (2026-11-29, `docs/BANKS-PLAN.md`, B1 and B2, his four decisions taken): two banked
 arc corners turning the same way hold their bank where they meet instead of going flat, on every track, generated ones
 too. `Lay` works out `PlacedPiece.HoldsBankIn`/`HoldsBankOut` by connection, the fingerprint folds them in where there

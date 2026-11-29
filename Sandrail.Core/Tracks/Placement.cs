@@ -183,6 +183,10 @@ public sealed class PlacedPiece(PieceDef def, Placement placement)
             {
                 AddLoop(chain, loop, sign);
             }
+            else if (step.Corkscrew is CorkscrewStep cork)
+            {
+                AddCorkscrew(chain, cork, sign);
+            }
         }
 
         return chain;
@@ -198,7 +202,7 @@ public sealed class PlacedPiece(PieceDef def, Placement placement)
         get
         {
             const float Slab = Stacking.DeckM;
-            if (Pillars || Def.Path.Any(s => s.Loop is not null))
+            if (Pillars || Def.Path.Any(s => s.TurnsOver()))
             {
                 return Slab;
             }
@@ -227,7 +231,7 @@ public sealed class PlacedPiece(PieceDef def, Placement placement)
     public float DepthTo(Func<float, float, float> groundAt)
     {
         const float Slab = Stacking.DeckM;
-        if (Pillars || Def.Path.Any(s => s.Loop is not null))
+        if (Pillars || Def.Path.Any(s => s.TurnsOver()))
         {
             return Slab;
         }
@@ -279,6 +283,25 @@ public sealed class PlacedPiece(PieceDef def, Placement placement)
         if (rest > 1e-4f)
         {
             chain.Line(rest);
+        }
+    }
+
+    /// <summary>
+    /// A corkscrew step (see <see cref="CorkscrewStep"/>): the same straight either side of the roll, which rolls to the
+    /// right, or to the left mirrored.
+    /// </summary>
+    private static void AddCorkscrew(Chain chain, CorkscrewStep cork, float sign)
+    {
+        float lead = (cork.Length - cork.Reach()) / 2.0f;
+        if (lead > 1e-4f)
+        {
+            chain.Line(lead);
+        }
+
+        chain.AddFrom(start => new CorkscrewCentreline(start, cork.Roll, sign * cork.Across, cork.Ease));
+        if (lead > 1e-4f)
+        {
+            chain.Line(lead);
         }
     }
 

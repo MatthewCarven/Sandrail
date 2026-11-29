@@ -65,8 +65,8 @@ public static class Stacking
     /// <summary>How far along a road its height is sampled for a span, metres.</summary>
     private const float SampleM = 1.0f;
 
-    /// <summary>Whether a piece has a loop, which is taller than any clearance and never stacks.</summary>
-    public static bool Loops(PieceDef def) => def.Path.Any(s => s.Loop is not null);
+    /// <summary>Whether a piece has a loop or a corkscrew, taller than any clearance, which never stacks.</summary>
+    public static bool Loops(PieceDef def) => def.Path.Any(s => s.TurnsOver());
 
     /// <summary>How high a piece's road runs over a tile: its centre and both edges, sampled along it, wherever they're over the tile.</summary>
     public static TileSpan Span(PlacedPiece piece, Tile tile)

@@ -48,7 +48,7 @@ public partial class EditorView : Node3D
         // Added since (PIECES-PLAN), after the starter set so its keys stay where they were.
         "base:slope-up-steep", "base:slope-down-steep", "base:corner-70", "base:corner-70-banked", "base:u-turn", "base:u-turn-banked",
         "base:hump", "base:tabletop", "base:straight-dirt", "base:straight-sand", "base:corner-50-steep",
-        "base:corner-30-up", "base:corner-30-down", "base:corner-50-up", "base:corner-50-down",
+        "base:corner-30-up", "base:corner-30-down", "base:corner-50-up", "base:corner-50-down", "base:corkscrew",
     ];
 
     private static readonly Regex PieceIndex = new(@"pieces\[(\d+)\]", RegexOptions.Compiled);
@@ -943,9 +943,9 @@ public partial class EditorView : Node3D
 
     private static bool IsCorner(PieceDef def) => def.Path.Any(s => s.Turn is not null);
 
-    /// <summary>Whether mirroring a piece changes it: one that turns, loops or reaches to a side; a straight or a slope doesn't.</summary>
+    /// <summary>Whether mirroring a piece changes it: one that turns, loops, rolls or reaches to a side; a straight or a slope doesn't.</summary>
     private static bool Mirrors(PieceDef def) =>
-        IsCorner(def) || def.Path.Any(s => s.Loop is not null) || def.Tiles.Any(t => t[0] != 0) || def.Out.Tile[0] != 0;
+        IsCorner(def) || def.Path.Any(s => s.TurnsOver()) || def.Tiles.Any(t => t[0] != 0) || def.Out.Tile[0] != 0;
 
     /// <summary>A piece's short name, its ID without the namespace: "corner-30".</summary>
     private static string Short(PieceDef def) => def.Id.StartsWith("base:", StringComparison.Ordinal) ? def.Id[5..] : def.Id;

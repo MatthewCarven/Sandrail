@@ -139,12 +139,13 @@ public static class TrackRacing
         bool Climbs(int sample) => road[centre.PieceAt(sample)] is ClimbingCentreline;
 
         RacingLine line = minimumCurvature ? centre.MinimumCurvature(Room) : centre;
-        return line.WithStunts(Hint, sample => road[centre.PieceAt(sample)] is LoopCentreline, Cap, Grip, Climbs);
+        return line.WithStunts(Hint, sample => road[centre.PieceAt(sample)] is LoopCentreline or CorkscrewCentreline, Cap, Grip, Climbs,
+            sample => road[centre.PieceAt(sample)] is CorkscrewCentreline);
     }
 
-    /// <summary>Whether a piece is a stunt: one with a speed hint, a landing, a lip, or a loop.</summary>
+    /// <summary>Whether a piece is a stunt: one with a speed hint, a landing, a lip, a loop or a corkscrew.</summary>
     public static bool IsStunt(PieceDef piece) =>
-        piece.SpeedKmh is not null || piece.In == ConnectorKind.Landing || piece.Out.Kind == ConnectorKind.Lip || piece.Path.Any(s => s.Loop is not null);
+        piece.SpeedKmh is not null || piece.In == ConnectorKind.Landing || piece.Out.Kind == ConnectorKind.Lip || piece.Path.Any(s => s.TurnsOver());
 
     /// <summary>The share of a crest's take-off speed the plan holds the car under: where the slope piece threw it in M2b.</summary>
     private const float CrestShare = 0.8f;

@@ -74,7 +74,8 @@ public static class ReplayCameras
             else if (!stunt && runFrom >= 0)
             {
                 bool loop = Enumerable.Range(runFrom, i - runFrom).Any(k => PieceAt(k).Def.Path.Any(s => s.Loop is not null));
-                anchors.Add(((runFrom + i - 1) / 2, loop ? "the loop" : "the jump"));
+                bool corkscrew = Enumerable.Range(runFrom, i - runFrom).Any(k => PieceAt(k).Def.Path.Any(s => s.Corkscrew is not null));
+                anchors.Add(((runFrom + i - 1) / 2, loop ? "the loop" : corkscrew ? "the corkscrew" : "the jump"));
                 runFrom = -1;
             }
         }

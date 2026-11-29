@@ -221,7 +221,7 @@ public partial class Oracle
         }
     }
 
-    /// <summary>The loop: the speed in, whether it went over the top, the slowest there, and whether it came out.</summary>
+    /// <summary>The loop, or a corkscrew: the speed in, whether it went over the top, the slowest there, and whether it came out.</summary>
     private void WatchLoop(LaidTrack track, int piece, float speed, Vector3 up)
     {
         bool inLoop = _courseDriver!.Index >= 0 && _courseLine!.StraightAt(_courseDriver.Index);
@@ -258,7 +258,8 @@ public partial class Oracle
             string how = !_loopOver ? "NEVER WENT OVER THE TOP"
                 : _loopWorst > room ? $"over the top but CAME OFF ITS SIDE, {_loopWorst:F1} m off its line"
                 : $"through, at most {_loopWorst:F1} m off its line";
-            _courseNotes.Add($"loop: in at {_loopIn * 3.6f:F0} km/h, {how}{(_loopOver ? $", slowest over the top {_loopSlowest * 3.6f:F0} km/h" : string.Empty)}");
+            string name = track.Route[at].Def.Path.Any(s => s.Corkscrew is not null) ? "corkscrew" : "loop";
+            _courseNotes.Add($"{name}: in at {_loopIn * 3.6f:F0} km/h, {how}{(_loopOver ? $", slowest over the top {_loopSlowest * 3.6f:F0} km/h" : string.Empty)}");
             _loopAt = null;
         }
     }
