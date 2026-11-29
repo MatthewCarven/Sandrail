@@ -168,6 +168,11 @@ public partial class Main
             plain.GetNode<MeshInstance3D>("Mesh").Visible = false;
             plain.GetNode<CollisionShape3D>("Shape").Disabled = true;
         }
+        else if (GetNode<MeshInstance3D>("Ground/Mesh").MaterialOverride is ShaderMaterial plainLooks)
+        {
+            // The plain runs on past the grid as a seed's ground does: its edge drawn, and outside it darker (2026-11-30).
+            plainLooks.SetShaderParameter("grid_rect", TerrainView.GridRect());
+        }
 
         _editorView = new EditorView
         {

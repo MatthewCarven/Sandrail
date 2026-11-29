@@ -283,7 +283,7 @@ in the headers), change numbers in a `-Spec` variant, run the oracles, and only 
   three minutes with nothing moving; with `--restart-file=`, or started itself with no console); `Main.Ghosts.cs` loads and saves each
   track's bests as ghosts, and since P4 each profiled car's best clean run (`profile-<car fingerprint>.ghost`, G steps
   through them), and `Main.Replay.cs` plays a run back (trackside, chase or free cameras);
-  `Editor/` the `EditorView` (M5: camera, cursor, track laid onto the road's end, the palette, the mouse, problems; `Main.Editor.cs` opens it); `Ui/` the `Hud`, `TelemetryOverlay`, `TuningPanel`, the Esc menu (`SeedMenu`) and its drawn padlock (`LockButton`); `World/` builds the test ground's meshes and
+  `Editor/` the `EditorView` (M5: camera, cursor, track laid onto the road's end, the palette, the mouse, problems; since 2026-11-30 the grid's edge drawn on the ground, the mouse reading the ground as drawn, a piece kept on the grid at its edge; `Main.Editor.cs` opens it); `Ui/` the `Hud`, `TelemetryOverlay`, `TuningPanel`, the Esc menu (`SeedMenu`) and its drawn padlock (`LockButton`); `World/` builds the test ground's meshes and
   colliders; `Oracles/` the headless drives; `content/base/cars/buggy.json` the shipped spec.
 - `tools/godot-sln/` — the solution Godot's editor builds from (`project/solution_directory`).
 - `tools/profile-viewer/` — the car profile's viewer, in Python on DearPyGui: `sheets.py` reads, joins and sorts

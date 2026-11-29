@@ -59,6 +59,8 @@ public partial class Main : Node3D
 
         varying vec3 world_position;
 
+        GRID_EDGE
+
         float grid_line(vec2 coordinate, float sharpness) {
             vec2 width = max(fwidth(coordinate), vec2(1e-4));
             vec2 distance = abs(fract(coordinate - 0.5) - 0.5) / width;
@@ -72,7 +74,7 @@ public partial class Main : Node3D
         void fragment() {
             float minor = grid_line(world_position.xz / 10.0, 1.0);
             float major = grid_line(world_position.xz / 100.0, 0.5);
-            ALBEDO = base_colour * (1.0 - (0.22 * minor) - (0.35 * major));
+            ALBEDO = grid_edge(base_colour * (1.0 - (0.22 * minor) - (0.35 * major)), world_position.xz);
             ROUGHNESS = 0.95;
         }
         """;
@@ -327,7 +329,7 @@ public partial class Main : Node3D
 
         Controls.Register();
         GetNode<DirectionalLight3D>("Sun").RotationDegrees = new Vector3(-50.0f, 30.0f, 0.0f);
-        _groundShader = new Shader { Code = GroundShader };
+        _groundShader = new Shader { Code = GroundShader.Replace("GRID_EDGE", TerrainView.GridEdge) };
         SetUpGround(surface);
 
         // The editor (M5): --edit=new for an empty grid, or --edit=<track id or path>. No car, no race.

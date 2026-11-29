@@ -1,6 +1,7 @@
 using Godot;
 using Sandrail.Core.Cars;
 using Sandrail.Core.Generation;
+using Sandrail.Core.Tracks;
 
 namespace Sandrail.Game.World;
 
@@ -32,6 +33,8 @@ public static class TerrainView
 
         varying vec3 world_position;
 
+        GRID_EDGE
+
         float grid_line(vec2 coordinate, float sharpness) {
             vec2 width = max(fwidth(coordinate), vec2(1e-4));
             vec2 distance = abs(fract(coordinate - 0.5) - 0.5) / width;
@@ -45,10 +48,37 @@ public static class TerrainView
         void fragment() {
             float minor = grid_line(world_position.xz / 10.0, 1.0);
             float major = grid_line(world_position.xz / 100.0, 0.5);
-            ALBEDO = COLOR.rgb * (1.0 - (0.18 * minor) - (0.3 * major));
+            ALBEDO = grid_edge(COLOR.rgb * (1.0 - (0.18 * minor) - (0.3 * major)), world_position.xz);
             ROUGHNESS = 0.95;
         }
         """;
+
+    /// <summary>
+    /// The grid's edge, for the editor (his report, 2026-11-30: the ground runs on past the grid, and nothing showed where
+    /// pieces could go): a <c>grid_rect</c> uniform, the grid's corners in x and z, darkens the ground outside it and draws
+    /// a line along its edge. Left at nothing, as everywhere but the editor, the ground looks exactly as it did.
+    /// </summary>
+    public const string GridEdge = """
+        uniform vec4 grid_rect = vec4(0.0);
+
+        vec3 grid_edge(vec3 colour, vec2 at) {
+            if (grid_rect.z <= grid_rect.x) {
+                return colour;
+            }
+
+            float inside = min(min(at.x - grid_rect.x, grid_rect.z - at.x), min(at.y - grid_rect.y, grid_rect.w - at.y));
+            float line = 1.0 - clamp(abs(inside) / (2.0 * max(fwidth(inside), 1e-3)), 0.0, 1.0);
+            return mix(inside < 0.0 ? colour * 0.5 : colour, vec3(1.0, 0.85, 0.2), line);
+        }
+        """;
+
+    /// <summary>The grid's corners as <see cref="GridEdge"/>'s <c>grid_rect</c> takes them: west and north, then east and south.</summary>
+    public static Vector4 GridRect()
+    {
+        System.Numerics.Vector3 o = TrackGrid.Origin;
+        float side = TrackGrid.Size * TrackGrid.TileM;
+        return new Vector4(o.X, o.Z, o.X + side, o.Z + side);
+    }
 
     /// <summary>The colour a surface is painted, as the plain's own.</summary>
     public static Color Colour(Surface surface) => surface.Id switch
@@ -78,7 +108,7 @@ public static class TerrainView
         body.AddChild(new MeshInstance3D
         {
             Mesh = Mesh(terrain),
-            MaterialOverride = new ShaderMaterial { Shader = new Shader { Code = Shader } },
+            MaterialOverride = new ShaderMaterial { Shader = new Shader { Code = Shader.Replace("GRID_EDGE", GridEdge) } },
         });
         return body;
     }
@@ -96,8 +126,16 @@ public static class TerrainView
     {
         Name = "Terrain looks",
         Mesh = MeshOf(arrays),
-        MaterialOverride = _looksMaterial ??= new ShaderMaterial { Shader = new Shader { Code = Shader } },
+        MaterialOverride = _looksMaterial ??= LooksMaterial(),
     };
+
+    /// <summary>The editor's ground's material, which shows the grid's edge.</summary>
+    private static ShaderMaterial LooksMaterial()
+    {
+        var material = new ShaderMaterial { Shader = new Shader { Code = Shader.Replace("GRID_EDGE", GridEdge) } };
+        material.SetShaderParameter("grid_rect", GridRect());
+        return material;
+    }
 
     private static ArrayMesh Mesh(Terrain terrain) => MeshOf(Arrays(terrain));
 

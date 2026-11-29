@@ -49,7 +49,7 @@ public class TrackEditorTests
 
         Assert.Contains("in the way", editor.Place(Start with { Piece = "base:straight" }));
         Assert.Contains("off the grid", editor.Place(new Placement("base:straight", new Tile(32, 5), 0, (int)Compass.South, false)) ?? string.Empty);
-        Assert.Contains("off the grid", editor.Place(new Placement("base:corner-50", new Tile(31, 10), 0, (int)Compass.North, false)) ?? string.Empty);
+        Assert.Contains("off the grid's east edge at (32, 10)", editor.Place(new Placement("base:corner-50", new Tile(31, 10), 0, (int)Compass.North, false)) ?? string.Empty);
         Assert.Contains("no piece called", editor.Place(Start with { Piece = "base:helter-skelter", At = new Tile(9, 9) }));
         Assert.Contains("below the plain", editor.Place(Start with { At = new Tile(9, 9), Level = -1 }));
         Assert.Contains("nothing at", editor.Erase(new Tile(20, 20)));
@@ -260,5 +260,52 @@ public class TrackEditorTests
         TrackEditor again = TrackEditor.Open(file, Catalogue.Value);
         Assert.Equal(editor.Laid.Problems, again.Laid.Problems);
         Assert.Equal(file, again.Track.Save());
+    }
+
+    /// <summary>
+    /// A piece hanging over the grid's edge is moved back on against it (his report, 2026-11-30): a corner on the east
+    /// edge's last column, turning right, lies a tile west instead, a bigger one further; facing south from the north-west corner,
+    /// the 70 m corner comes in three tiles; one on the grid stays where it is.
+    /// </summary>
+    [Theory]
+    [InlineData("base:corner-30", 31, 10, Compass.North, false, 30, 10)]
+    [InlineData("base:corner-50", 31, 10, Compass.North, false, 29, 10)]
+    [InlineData("base:corner-70", 0, 0, Compass.South, false, 3, 0)]
+    [InlineData("base:corkscrew", 30, 2, Compass.North, false, 29, 4)]
+    [InlineData("base:corner-30", 31, 10, Compass.North, true, 31, 10)]
+    public void APieceOverTheEdgeIsMovedBackOn(string piece, int column, int row, Compass facing, bool mirrored, int toColumn, int toRow)
+    {
+        TrackEditor editor = New();
+        var p = new Placement(piece, new Tile(column, row), 0, (int)facing, mirrored);
+        Placement on = editor.OntoTheGrid(p);
+        Assert.Equal(new Tile(toColumn, toRow), on.At);
+        Assert.True(editor.OnTheGrid(on));
+        Assert.Null(editor.Fits(on));
+        Assert.Equal(p with { At = on.At }, on);
+    }
+
+    /// <summary>
+    /// On a road along the grid's edge a corner turns away from it (his report, 2026-11-30): right runs off going north
+    /// up the east edge, so it goes left, as asked for anywhere else; where neither way fits it stays as asked, refused.
+    /// </summary>
+    [Fact]
+    public void ACornerOnTheEdgeTurnsAwayFromIt()
+    {
+        TrackEditor editor = New();
+        Assert.Null(editor.Place(new Placement("base:start", new Tile(31, 20), 0, (int)Compass.North, false)));
+        WorldConnector end = Assert.Single(editor.OpenEnds());
+
+        Placement? right = editor.NextOnTheGrid(end, "base:corner-30", false, out _);
+        Assert.True(right!.Mirrored);
+        Assert.Null(editor.Fits(right));
+        Assert.True(editor.NextOnTheGrid(end, "base:corner-30", true, out _)!.Mirrored);
+
+        // Off the edge's middle, either way fits, and it goes the way asked.
+        Assert.Null(editor.Place(new Placement("base:start", new Tile(15, 20), 0, (int)Compass.North, false)));
+        WorldConnector middle = editor.OpenEnds().Single(e => e.Tile.Column == 15);
+        Assert.False(editor.NextOnTheGrid(middle, "base:corner-30", false, out _)!.Mirrored);
+
+        // The U-turn, three tiles across, likewise turns back on the grid's side of the road.
+        Assert.True(editor.NextOnTheGrid(end, "base:u-turn", false, out _)!.Mirrored);
     }
 }

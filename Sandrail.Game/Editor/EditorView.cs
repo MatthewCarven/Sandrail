@@ -505,15 +505,19 @@ public partial class EditorView : Node3D
             return Onto(end);
         }
 
-        var free = new Placement(_palette[_piece].Id, _cursor, _level, _turn, _mirrored);
+        // Over the grid's edge it's moved back on, against the edge, rather than shown red (his report, 2026-11-30).
+        Placement free = Editor.OntoTheGrid(new Placement(_palette[_piece].Id, _cursor, _level, _turn, _mirrored));
         return (free, Editor.Fits(free));
     }
 
-    /// <summary>The piece in hand laid onto an open end; one that can't follow it is shown there anyway, refused.</summary>
+    /// <summary>
+    /// The piece in hand laid onto an open end; one that can't follow it is shown there anyway, refused. Against the grid's
+    /// edge, a piece that would run off it going the way asked goes the other way if that fits (2026-11-30).
+    /// </summary>
     private (Placement Placement, string? Why) Onto(WorldConnector end)
     {
         PieceDef def = _palette[_piece];
-        if (Editor.Next(end, def.Id, _mirrored, out string? cannot) is Placement next)
+        if (Editor.NextOnTheGrid(end, def.Id, _mirrored, out string? cannot) is Placement next)
         {
             return (next, Editor.Fits(next));
         }
@@ -538,8 +542,11 @@ public partial class EditorView : Node3D
             return string.Empty;
         }
 
-        string way = IsCorner(def) ? (_mirrored ? "turning left" : "turning right") : (_mirrored ? "to the left" : "to the right");
-        return Snapped ? $", {way} ({(_mirrored ? "E: right" : "Q: left")})" : $", {way} (M: the other way)";
+        // Snapped, the way it really goes: against the grid's edge that can be the other way from the one asked.
+        bool mirrored = Snapped ? Hand().Placement.Mirrored : _mirrored;
+        string way = IsCorner(def) ? (mirrored ? "turning left" : "turning right") : (mirrored ? "to the left" : "to the right");
+        string only = Snapped && mirrored != _mirrored ? ", the only way on the grid" : string.Empty;
+        return Snapped ? $", {way}{only} ({(mirrored ? "E: right" : "Q: left")})" : $", {way} (M: the other way)";
     }
 
     /// <summary>The tiles the piece in hand would cover.</summary>
@@ -559,7 +566,8 @@ public partial class EditorView : Node3D
             if (Mirrors(def))
             {
                 _mirrored = way < 0;
-                Say(IsCorner(def) ? (way < 0 ? "Turning left." : "Turning right.") : (way < 0 ? "To the left." : "To the right."), 1.5);
+                string asked = IsCorner(def) ? (way < 0 ? "Turning left" : "Turning right") : (way < 0 ? "To the left" : "To the right");
+                Say(Hand().Placement.Mirrored == _mirrored ? $"{asked}." : $"{asked} would run off the grid: it goes the other way here.", 2.5);
             }
             else
             {
@@ -922,21 +930,65 @@ public partial class EditorView : Node3D
         return ray.Y < -1e-4f ? from + (ray * ((_focus.Y - from.Y) / ray.Y)) : null;
     }
 
-    /// <summary>The tile the mouse points at, on the plane of the cursor's level, if it's on the grid.</summary>
+    /// <summary>
+    /// The tile the mouse points at. On a seed's ground, the tile under the ground the pointer is on, as drawn; on the
+    /// plain, where the pointer meets the plane of the cursor's level, where a raised piece in hand is drawn. Past the
+    /// grid's edge, the nearest tile on it, so the piece runs along the edge after the pointer.
+    /// </summary>
+    /// <remarks>
+    /// His report, 2026-11-30: near the edge the piece wouldn't go to the pointer. On a seed's ground it read the plane of
+    /// the cursor's level too, and the ground there was metres above or below it, so the tile came out a tile or two from
+    /// the one pointed at; and the ground drawn runs on 190 m past the grid each way, where pointing did nothing at all.
+    /// </remarks>
     private Tile? Pointed(Vector2 screen)
     {
         Vector3 from = _camera.ProjectRayOrigin(screen);
         Vector3 ray = _camera.ProjectRayNormal(screen);
-        float height = TrackGrid.Middle(_cursor, _level).Y;
-        if (ray.Y > -1e-4f)
+        Vector3? hit = (_bedded ?? _bare) is Sandrail.Core.Generation.Terrain ground
+            ? OnTerrain(ground, from, ray)
+            : ray.Y < -1e-4f ? from + (ray * ((TrackGrid.Middle(_cursor, _level).Y - from.Y) / ray.Y)) : null;
+        if (hit is not Vector3 at)
         {
             return null;
         }
 
-        Vector3 hit = from + (ray * ((height - from.Y) / ray.Y));
         System.Numerics.Vector3 o = TrackGrid.Origin;
-        var tile = new Tile((int)MathF.Floor((hit.X - o.X) / TrackGrid.TileM), (int)MathF.Floor((hit.Z - o.Z) / TrackGrid.TileM));
-        return TrackGrid.Contains(tile) ? tile : null;
+        return Clamped(new Tile((int)MathF.Floor((at.X - o.X) / TrackGrid.TileM), (int)MathF.Floor((at.Z - o.Z) / TrackGrid.TileM)));
+    }
+
+    /// <summary>Where a ray from the camera first meets the ground, marched a couple of metres at a time and then halved down to a centimetre; null if it doesn't within the camera's reach.</summary>
+    private static Vector3? OnTerrain(Sandrail.Core.Generation.Terrain ground, Vector3 from, Vector3 ray)
+    {
+        float Above(float t)
+        {
+            Vector3 p = from + (ray * t);
+            return p.Y - ground.HeightAt(p.X, p.Z);
+        }
+
+        const float Step = 2.0f;
+        float near = 0.0f;
+        if (Above(near) <= 0.0f)
+        {
+            return null;
+        }
+
+        for (float far = Step; far <= 3000.0f; far += Step)
+        {
+            if (Above(far) <= 0.0f)
+            {
+                while (far - near > 0.01f)
+                {
+                    float mid = (near + far) / 2.0f;
+                    (near, far) = Above(mid) > 0.0f ? (mid, far) : (near, mid);
+                }
+
+                return from + (ray * far);
+            }
+
+            near = far;
+        }
+
+        return null;
     }
 
     private static Tile Clamped(Tile t) => new(Math.Clamp(t.Column, 0, TrackGrid.Size - 1), Math.Clamp(t.Row, 0, TrackGrid.Size - 1));

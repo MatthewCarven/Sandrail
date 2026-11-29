@@ -94,7 +94,7 @@ public sealed class TrackEditor
         {
             if (!TrackGrid.Contains(tile, Track.Size))
             {
-                return $"{def.Name.ToLowerInvariant()} would run off the grid at {tile}";
+                return $"{def.Name.ToLowerInvariant()} would run off the grid's {EdgeOf(tile)} edge at {tile}";
             }
 
             if (!_owner.TryGetValue(tile, out List<PlacedPiece>? there))
@@ -321,6 +321,51 @@ public sealed class TrackEditor
         Tile first = end.Kind == ConnectorKind.Lip ? end.Landing : end.Beyond;
         return new Placement(piece, first, end.Level, (int)end.Facing, mirrored);
     }
+
+    /// <summary>
+    /// <see cref="Next"/>, except that where the piece going the way asked would run off the grid and the other way it
+    /// fits, it goes the other way: a corner on a road along the grid's edge turns away from it (his report, 2026-11-30:
+    /// against the edge every corner came up red, since each starts turning right, with nothing to say left would fit).
+    /// </summary>
+    public Placement? NextOnTheGrid(WorldConnector end, string piece, bool mirrored, out string? why)
+    {
+        Placement? next = Next(end, piece, mirrored, out why);
+        if (next is Placement asked && !OnTheGrid(asked) && Next(end, piece, !mirrored, out _) is Placement other && Fits(other) is null)
+        {
+            return other;
+        }
+
+        return next;
+    }
+
+    /// <summary>Whether every tile a placement would cover is on the grid.</summary>
+    public bool OnTheGrid(Placement p) =>
+        _catalogue.Find(p.Piece) is PieceDef def && new PlacedPiece(def, p).Tiles.All(t => TrackGrid.Contains(t, Track.Size));
+
+    /// <summary>
+    /// A placement moved back onto the grid if it hangs over an edge, by as many tiles as it hangs over, so it lies against
+    /// that edge: the free cursor's piece near the edge (his report, 2026-11-30), which starts on the tile pointed at and
+    /// reaches on from it, so pointed at an edge tile it ran off and stayed red.
+    /// </summary>
+    public Placement OntoTheGrid(Placement p)
+    {
+        if (_catalogue.Find(p.Piece) is not PieceDef def)
+        {
+            return p;
+        }
+
+        Tile[] tiles = new PlacedPiece(def, p).Tiles.ToArray();
+        int across = Over(tiles.Min(t => t.Column), tiles.Max(t => t.Column), Track.Size);
+        int along = Over(tiles.Min(t => t.Row), tiles.Max(t => t.Row), Track.Size);
+        return across == 0 && along == 0 ? p : p with { At = new Tile(p.At.Column + across, p.At.Row + along) };
+    }
+
+    /// <summary>How far to move a span of tiles to bring it onto a grid of a size: in from whichever end it hangs over.</summary>
+    private static int Over(int low, int high, int size) => low < 0 ? -low : high >= size ? size - 1 - high : 0;
+
+    /// <summary>Which of the grid's edges a tile off it is past: north is the way the rows count down.</summary>
+    private string EdgeOf(Tile tile) =>
+        tile.Column >= Track.Size ? "east" : tile.Column < 0 ? "west" : tile.Row < 0 ? "north" : "south";
 
     private void Change(Track next)
     {

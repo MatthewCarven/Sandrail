@@ -2,6 +2,37 @@
 
 Newest first. What happened and why; findings worth keeping.
 
+## 2026-11-30 — The editor at the grid's edge
+
+His report: *"i'm having some trouble placeing corners and other track pieces near the edge of the map"*, the piece
+*"is red and wont let me place it"*, *"like the piece wont move to the cursor"*, with a screenshot of `test03` on seed
+75757's ground, the cursor at (6, 31), level -5. Core's rules were right (his track, a scratch copy, laid in a test: the
+slope down, a left-hand corner and the 50 m corner all fit up the east edge; a right-hand one runs off it). Three things
+in the editor weren't:
+
+- **The grid's edge wasn't drawn.** The ground's lines are every 10 and 100 m, everywhere, and a seed's ground runs on
+  192 m past the grid each way (1024 m of it, 640 m of grid). Pointing past the edge did nothing, so the piece stayed on
+  the last tile it reached. Now the editor's ground (`TerrainView.GridEdge`, a `grid_rect` uniform in the terrain's and the
+  plain's shaders) draws a yellow line along the edge and the ground past it darker. Everywhere else the uniform is left
+  at nothing and the ground looks as it did.
+- **The mouse read the wrong tile on a seed's ground.** It found the tile where the pointer met the plane of the
+  cursor's level, which on hilly ground is metres above or below the ground drawn: in his screenshot, 12.5 m under the
+  sand. The tile came out a tile or two from the one under the pointer. Now on a seed's ground it's the tile under the
+  ground the pointer is on, marched along the ray to a centimetre. On the plain it's the plane as before, where a raised
+  piece in hand is drawn. Pointing past the edge now gives the nearest tile on it, so the piece runs along the edge
+  after the pointer.
+- **A piece going to one side ran off the edge.** Every corner, U-turn, S-bend, loop and corkscrew starts out going
+  right, so on a road up the east edge each came up red, with nothing to say left would fit. Now, snapped onto the road,
+  a piece that would run off the grid going the way asked and fits the other way goes the other way
+  (`TrackEditor.NextOnTheGrid`). The status line says *"turning left, the only way on the grid"*, and asking for right
+  says it would run off. With the free cursor, a piece that hangs over the edge is moved back on against it
+  (`TrackEditor.OntoTheGrid`). The refusal names the edge too: *"would run off the grid's east edge at (32, 10)"*.
+
+**Checks**: 462 tests, six new: a piece over the edge comes back on against it, at the east and north-west and with the
+corkscrew, and one on the grid stays put; a corner and the U-turn on a road up the east edge turn away from it, and off
+the edge go the way asked. The headless check is clean; the editor on a copy of `test03` shows the edge. The eighteen
+oracles are identical.
+
 ## 2026-11-30 — The corkscrew (PIECES-PLAN, P5)
 
 His *"Go on to the corkscrew"*. The plan's: *"a barrel roll: the road turns once round an axis above it, the car upside
