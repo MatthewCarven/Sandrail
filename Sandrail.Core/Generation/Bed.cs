@@ -24,6 +24,10 @@ namespace Sandrail.Core.Generation;
 /// road, the ground is as it was.
 /// </para>
 /// <para>
+/// <b>Under a road on legs</b>: a crossing's deck lays nothing (PIECES-PLAN fact 7), and an elevated piece only cuts
+/// ("Elevated or on raised land"), never fills, so its legs stand on the ground as it was wherever it's below the road.
+/// </para>
+/// <para>
 /// A pure function of the terrain and the track, so a generated track loaded from its file gets the same bed.
 /// </para>
 /// </remarks>
@@ -69,13 +73,16 @@ public static class Bed
 
         foreach (PlacedPiece piece in pieces)
         {
-            // A piece on pillars lays no bed (PIECES-PLAN fact 7): the highest bed wins, and it would bury the road
+            // A crossing's deck lays no bed (PIECES-PLAN fact 7): the highest bed wins, and it would bury the road
             // under it. Its legs stand on whatever is laid below.
-            if (piece.Pillars)
+            if (piece.Pillars && !piece.Elevated)
             {
                 continue;
             }
 
+            // An elevated piece ("Elevated or on raised land") lays no fill either, but cuts the ground where it rises
+            // above the road, banks and all, so a road on legs that runs into a hill goes through a cutting.
+            bool cutOnly = piece.Elevated;
             float halfWidth = piece.Def.WidthM / 2.0f;
             foreach (ICentreline c in piece.Road().Pieces)
             {
@@ -92,7 +99,7 @@ public static class Bed
                         f = Frame.Of(new Vector3(f.Position.X, baseAt.Y, f.Position.Z), piece.Start.Forward, Vector3.UnitY);
                     }
 
-                    Stamp(f, halfWidth, banks: k % 2 == 0 || k == steps, alongM: loop ? 1.0f : SampleM * 0.75f);
+                    Stamp(f, halfWidth, banks: k % 2 == 0 || k == steps, alongM: loop ? 1.0f : SampleM * 0.75f, cutOnly);
                 }
             }
 
@@ -107,7 +114,7 @@ public static class Bed
                 for (int k = 0; k <= steps; k++)
                 {
                     Frame f = gapStart with { Position = gapStart.Position + (gapStart.Forward * (gapM * k / steps)) };
-                    Stamp(f, halfWidth, banks: k % 2 == 0 || k == steps, alongM: SampleM * 0.75f);
+                    Stamp(f, halfWidth, banks: k % 2 == 0 || k == steps, alongM: SampleM * 0.75f, cutOnly);
                 }
             }
         }
@@ -131,8 +138,10 @@ public static class Bed
 
         return new Terrain(terrain, heights, paint);
 
-        // One step's cross-section stamped into the ground: the bed under it, and every 0.8 m the banks either side.
-        void Stamp(Frame f, float halfWidth, bool banks, float alongM)
+        // One step's cross-section stamped into the ground: the bed under it, and every 0.8 m the banks either side. Cut
+        // only, for an elevated piece, the ground is never raised: under the road it's cut to where the bed would be, and
+        // beside it the cutting's banks, but nothing filled.
+        void Stamp(Frame f, float halfWidth, bool banks, float alongM, bool cutOnly)
         {
             var flatForward = new Vector2(f.Forward.X, f.Forward.Z);
             var flatRight = new Vector2(f.Right.X, f.Right.Z);
@@ -178,7 +187,15 @@ public static class Bed
                     {
                         // Under the road: its surface at this offset, tilt and all.
                         float surface = f.Position.Y + (f.Right.Y * lateral / rightLength);
-                        under[s] = MathF.Max(under[s], surface - UnderRoadM);
+                        if (cutOnly)
+                        {
+                            cut[s] = MathF.Min(cut[s], surface - UnderRoadM);
+                        }
+                        else
+                        {
+                            under[s] = MathF.Max(under[s], surface - UnderRoadM);
+                        }
+
                         continue;
                     }
 
@@ -195,7 +212,11 @@ public static class Bed
                     }
 
                     float top = edge.Y - UnderRoadM;
-                    fill[s] = MathF.Max(fill[s], top - (d * tan));
+                    if (!cutOnly)
+                    {
+                        fill[s] = MathF.Max(fill[s], top - (d * tan));
+                    }
+
                     cut[s] = MathF.Min(cut[s], top + (d * tan));
                 }
             }

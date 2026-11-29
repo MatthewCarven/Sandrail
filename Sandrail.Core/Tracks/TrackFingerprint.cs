@@ -18,6 +18,10 @@ namespace Sandrail.Core.Tracks;
 /// either.
 /// </para>
 /// <para>
+/// <b>The placements are read as the file is saved</b>, so a piece's <c>elevated</c> (PIECES-PLAN, "Elevated or on
+/// raised land") counts exactly where it's set: written only when true, it leaves every track without one as it was.
+/// </para>
+/// <para>
 /// <b>Heights to the centimetre and rocks to the millimetre</b>, so a last-bit difference in the noise
 /// between two machines doesn't count as another track, while anything a car could feel does.
 /// </para>

@@ -23,7 +23,7 @@ free of Godot. Its generator's `Hash64` and `GradientNoise` are ported here unch
 | [docs/M4-PLAN.md](docs/M4-PLAN.md) | **M4, ghosts, replays and track codes**: nine facts (record what happened, not inputs; 30 snapshots a second misses a curve by millimetres; a ghost belongs to one track, named by a fingerprint of what's driven; a seed is a track for one generator version), the model (the generator version, codes like `5v1`, the track fingerprint, the snapshot, the ghost file, `CarLooks`, replay cameras from the laid track), seven decisions (his, all taken as recommended 2026-11-24), slices M4a–M4e. |
 | [docs/M5-PLAN.md](docs/M5-PLAN.md) | **M5, the editor**: seven facts (validating is free; a track being built is unsound, and `Track.Load` refuses that; a piece builds in 1.5 ms, the ground in about 400 ms; big pieces want laying onto the road's open end; an edited generated track needs a name of its own; one key in, one key back), the model (`TrackEditor` in Core: place, erase, open ends, next, undo; the editor's camera, cursor, palette and problems), seven decisions (his, all taken as recommended 2026-11-24; M6 folded in), slices M5a–M5e, then his tuning. |
 | [docs/PROFILE-PLAN.md](docs/PROFILE-PLAN.md) | **The car profile, for his tuning (M1e)**: a car driven over a track by the autodriver, a sweep of cautions, one row a run in a CSV per track (time and slowest speed on each piece), his own runs beside them, a garage of cars, and each car's best clean run as a ghost (P4). Eight facts (a run is the same every time and at any speed; about ×10 headless; the autodriver plans from grip, top speed and downforce only, so the clean limit tells cars apart; his working `buggy.json` was a car kept nowhere else, now in his garage), seven decisions (his, all taken 2026-11-24, the sweep from 50% at his word), slices P1–P5. No breeding, at his word. |
-| [docs/PIECES-PLAN.md](docs/PIECES-PLAN.md) | **More pieces, crossings first** (his ask, 2026-11-26): ten facts (a tile holds one piece, which is why he can't go under; two levels clear; clearance measured on the road; a new field on a piece changes every fingerprint; the showroom's order is file names'), the model for crossings (stacking, pillars by themselves, legs), a shortlist of other pieces with their costs, what's pinned, five decisions (his), slices X1-X3 and P1 on. |
+| [docs/PIECES-PLAN.md](docs/PIECES-PLAN.md) | **More pieces, crossings first** (his ask, 2026-11-26): ten facts (a tile holds one piece, which is why he can't go under; two levels clear; clearance measured on the road; a new field on a piece changes every fingerprint; the showroom's order is file names'), the model for crossings (stacking, pillars by themselves, legs), a shortlist of other pieces with their costs, what's pinned, five decisions (his), slices X1-X3 and P1 on, and **elevated or on raised land** (his ask, 2026-11-30: a piece on legs or with the land raised to meet it, chosen when it's laid, format 4; built that day). |
 | [docs/BANKS-PLAN.md](docs/BANKS-PLAN.md) | **Banks through a joint** (his ask, 2026-11-29: *"should two side by side corners have a flat area between them?"*). Two banked corners turning the same way meet flat today. Ten facts (22 of his 45 tracks have such a joint; a held car loses 5 km/h on a 30 m pair and nothing on 50 or 70 m; the autodriver loses 0.8 s a pair; a rule worked out at lay time isn't in the fingerprint; the generator lays its route to choose stunts), the model (`Lay` holds the bank at such joints on every track; the fingerprint reads the held joints; the generator's estimates read them flat), four decisions (his, 2026-11-29: always, on every track, generated ones too; he'll delete his sheets and ghosts), slices B1-B3. **B1 and B2 built 2026-11-29.** |
 | [WORKLOG.md](WORKLOG.md) | What happened and why, newest first. Findings worth keeping live here. |
 
@@ -219,7 +219,8 @@ in the headers), change numbers in a `-Spec` variant, run the oracles, and only 
   M3's generator as it's built: `GenStage` (a seed per stage), `Terrain` with its `TerrainSettings`
   (heights a metre apart over 1024 m, relief regions, painted by height; seed 1 pinned to the last bit)
   `Bed` (the road's bed: the ground set under it, 25° dirt banks and cuttings either side, so a car that
-  leaves the road can climb back), `Rocks` (scattered off the road from the ground's seed, never on the bed),
+  leaves the road can climb back; nothing under a crossing's deck, and under an elevated piece only the cutting),
+  `Rocks` (scattered off the road from the ground's seed, never on the bed),
   and `TrackGenerator` (`GenSettings`; the route walked in pieces with backtracking, levels chosen all at
   once to keep the road out of the ground, banks by a speed estimate; a `Track` with its `Ground`), and
   `StuntPlanner` (`Stunts.cs`, M3c: jumps and loops swapped in where the route already has their footprint,
@@ -247,12 +248,15 @@ in the headers), change numbers in a `-Spec` variant, run the oracles, and only 
   grid has no room, where the game draws the plain on to meet it: add a new piece's ID to the end of `Added` and to the editor's
   `PaletteOrder`, or `pieces2`'s stations move), `Stacking` (crossings, PIECES-PLAN: when two
   pieces may share a tile, one 4 m clear over the other, measured on the road; the legs under a deck, left out over a
-  road below; `Lay` puts a piece with road under it on pillars, `PlacedPiece.Pillars`, never kept in the file), and `Track` (the
+  road below; `Lay` puts a piece with road under it on pillars, `PlacedPiece.Pillars`, never kept in the file, and a
+  piece the file says is elevated, `PlacedPiece.Elevated`), and `Track` (the
   track file, from `content/base/tracks/`: load, save, `Lay` against the catalogue for its problems and
   its route, start to finish, or on a circuit, format 3 with `laps`, from its start-finish line round to
-  it), the `RaceTimer` (gates passed through their arches, in order, with
+  it; format 4 with `"elevated": true` on a placement, written only where it's true, so a track without is the file it
+  always was), the `RaceTimer` (gates passed through their arches, in order, with
   splits) and `TrackRacing` (a laid track's gates, and its route as one racing line, stunts down the
-  middle at their speed hints), `TrackEditor` (M5a: a track being edited, place, erase, open ends, next, undo, laid after every change), and `TrackFingerprint` (M4a: eight hex digits over what's driven, the
+  middle at their speed hints), `TrackEditor` (M5a: a track being edited, place, erase, open ends, next, undo, laid after every change; since 2026-11-30
+  the click rule, `StandsClear` over `BareGround`, `ElevatedWhenLaid` and `Switch`), and `TrackFingerprint` (M4a: eight hex digits over what's driven, the
   placements, the pieces' shapes, the bedded heights and the rocks; ghosts are filed under it). `Ghosts/` is M4's stream: `Snapshot` (a pose, quantised as the file keeps
   it), `Ghost` (a header line of JSON with the car's spec, then the snapshots deflated; `At(t)` plays it back,
   holding at cuts; since P4 the header can carry the car's name and a profile run's caution), `GhostRecorder` (every 4th tick from the clock's zero to just past the finish) and
@@ -283,7 +287,7 @@ in the headers), change numbers in a `-Spec` variant, run the oracles, and only 
   three minutes with nothing moving; with `--restart-file=`, or started itself with no console); `Main.Ghosts.cs` loads and saves each
   track's bests as ghosts, and since P4 each profiled car's best clean run (`profile-<car fingerprint>.ghost`, G steps
   through them), and `Main.Replay.cs` plays a run back (trackside, chase or free cameras);
-  `Editor/` the `EditorView` (M5: camera, cursor, track laid onto the road's end, the palette, the mouse, problems; since 2026-11-30 the grid's edge drawn on the ground, the mouse reading the ground as drawn, a piece kept on the grid at its edge; `Main.Editor.cs` opens it); `Ui/` the `Hud`, `TelemetryOverlay`, `TuningPanel`, the Esc menu (`SeedMenu`) and its drawn padlock (`LockButton`); `World/` builds the test ground's meshes and
+  `Editor/` the `EditorView` (M5: camera, cursor, track laid onto the road's end, the palette, the mouse, problems; since 2026-11-30 the grid's edge drawn on the ground, the mouse reading the ground as drawn, a piece kept on the grid at its edge, and Shift: a click, Enter or Space lays a piece on legs where it stands clear of the ground, Shift raises the land instead, Shift and a click on a laid road switches it, the STANDS row says which; `Main.Editor.cs` opens it); `Ui/` the `Hud`, `TelemetryOverlay`, `TuningPanel`, the Esc menu (`SeedMenu`) and its drawn padlock (`LockButton`); `World/` builds the test ground's meshes and
   colliders; `Oracles/` the headless drives; `content/base/cars/buggy.json` the shipped spec.
 - `tools/godot-sln/` — the solution Godot's editor builds from (`project/solution_directory`).
 - `tools/profile-viewer/` — the car profile's viewer, in Python on DearPyGui: `sheets.py` reads, joins and sorts
@@ -446,6 +450,14 @@ nine of seeds 1-10 were re-pinned; the other 23 tracks and all 18 oracles are un
 sprint of two pairs, and the 50 m sprint is clean at 90%. He'll delete his sheets and ghosts himself. **B3, his play, is
 next.** **The new pieces stay out of the generator until he says his pieces are finished** (his word, 2026-11-29); when
 they go in, he's happy to lose all his tracks, so a version 2 can replace version 1 outright.
+**Elevated or on raised land is built** (2026-11-30, his ask, PIECES-PLAN's section of that name): in the editor a plain
+click (Enter, Space) lays a piece on legs, a 0.5 m deck as a crossing's, where it stands clear of the ground (its road's
+lowest point across more than 1.5 m over the bare ground somewhere, neither end meeting the ground, which on the plain is
+level 0); **Shift** raises the land to meet it, the bed or earthworks as before; **Shift and a click on a laid road
+switches it**. The track file says `"elevated": true` on such a placement, **format 4**, written only where it's true, so
+every existing track, his fingerprints, seeds 1-10 and the 18 oracles are unchanged; the generator never writes it. The
+bed only cuts under an elevated piece, so it goes through a hill in a cutting. Across his seed 75757's valley a road laid by
+plain clicks is a viaduct, and with Shift an embankment.
 Slow motion is in too: `,` and `.` (`GameClock`). **The stock car has his
 steering** (`maxSteerDeg` 21.35, `minSteerDeg` 2.05; fingerprint `4f918acd`), lifted from his saved
 buggy on the evening of 2026-11-23, and nothing else of his: players start with it and set it up by

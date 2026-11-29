@@ -1,3 +1,6 @@
+using Sandrail.Core.Generation;
+using Sandrail.Core.Pieces;
+
 namespace Sandrail.Core.Tracks;
 
 /// <summary>
@@ -131,20 +134,166 @@ public sealed class TrackEditor
     public const int DefaultLaps = 3;
 
     /// <summary>
-    /// Puts a piece on the track: null if it's placed, or why it can't be. Laying a start-finish line makes a
-    /// sprint a circuit of <see cref="DefaultLaps"/> laps (M5-PLAN decision 7), in the same change.
+    /// How far above the bare ground a piece's road must be somewhere along it, metres, for a plain click to lay it
+    /// elevated (PIECES-PLAN, "Elevated or on raised land"): about where a bank under it stops looking like a verge.
     /// </summary>
-    public string? Place(Placement p)
+    public const float ElevatedAboveM = 1.5f;
+
+    private Terrain? _bare;
+
+    /// <summary>
+    /// The ground before any bed, which <see cref="StandsClear"/> measures against: the seed's terrain, made the first
+    /// time it's asked for and kept, so the editor's view draws the same one; null on the plain.
+    /// </summary>
+    public Terrain? BareGround => Track.Ground is TrackGround g ? _bare ??= new Terrain(g.Seed, g.Terrain) : null;
+
+    /// <summary>
+    /// Whether a placement stands clear of the ground (PIECES-PLAN, "Elevated or on raised land"): somewhere along it,
+    /// the lowest of its road's middle and edges is more than <see cref="ElevatedAboveM"/> above the bare ground under
+    /// each, so a banked corner's raised edge or a road across a hillside doesn't count. A piece that meets the ground,
+    /// its way in or out no more than that above the ground there (on the plain, at level 0), never does: a hump or a jump
+    /// on the ground stands on it, and a slope up from it or down to it is earth, as an overpass's ramps are. A loop or a
+    /// corkscrew never does either: it stands on a pad of its own.
+    /// </summary>
+    public bool StandsClear(Placement p)
+    {
+        if (_catalogue.Find(p.Piece) is not PieceDef def || Stacking.Loops(def))
+        {
+            return false;
+        }
+
+        Terrain? ground = BareGround;
+        var placed = new PlacedPiece(def, p);
+        if (Above(placed.In) <= ElevatedAboveM || Above(placed.Out) <= ElevatedAboveM)
+        {
+            return false;
+        }
+
+        float half = def.WidthM / 2.0f;
+        foreach (ICentreline line in placed.Road().Pieces)
+        {
+            int steps = Math.Max(1, (int)MathF.Ceiling(line.Length));
+            for (int k = 0; k <= steps; k++)
+            {
+                Frame f = line.FrameAt(line.Length * k / steps);
+                float lowest = float.PositiveInfinity;
+                foreach (System.Numerics.Vector3 at in (ReadOnlySpan<System.Numerics.Vector3>)[f.Position, f.Across(-half, 0.0f), f.Across(half, 0.0f)])
+                {
+                    lowest = MathF.Min(lowest, at.Y - (ground?.HeightAt(at.X, at.Z) ?? 0.0f));
+                }
+
+                if (lowest > ElevatedAboveM)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+
+        // How high a way in or out is over the bare ground at its edge's middle.
+        float Above(WorldConnector end)
+        {
+            System.Numerics.Vector3 at = TrackGrid.EdgeMiddle(end.Tile, end.Facing, end.Level);
+            return at.Y - (ground?.HeightAt(at.X, at.Z) ?? 0.0f);
+        }
+    }
+
+    /// <summary>
+    /// Whether a piece laid by a click goes on legs (his ask, 2026-11-30): a plain click lays it elevated if it stands
+    /// clear of the ground; Shift raises the land to meet it instead, as every piece was before.
+    /// </summary>
+    public bool ElevatedWhenLaid(Placement p, bool raiseLand) => !raiseLand && StandsClear(p);
+
+    /// <summary>Whether another road runs under a placement on any tile it shares: a crossing, on legs whatever it's asked for.</summary>
+    public bool Crosses(Placement p)
+    {
+        if (_catalogue.Find(p.Piece) is not PieceDef def)
+        {
+            return false;
+        }
+
+        var placed = new PlacedPiece(def, p);
+        foreach (Tile tile in placed.Tiles)
+        {
+            if (!_owner.TryGetValue(tile, out List<PlacedPiece>? there))
+            {
+                continue;
+            }
+
+            foreach (PlacedPiece other in there)
+            {
+                if (other.Placement != p && Stacking.Of(other, placed, tile) is { Overlap: false } stack && ReferenceEquals(stack.Upper, placed))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Puts a piece on the track, on legs if it's <paramref name="elevated"/>: null if it's placed, or why it can't be.
+    /// Laying a start-finish line makes a sprint a circuit of <see cref="DefaultLaps"/> laps (M5-PLAN decision 7), in
+    /// the same change.
+    /// </summary>
+    public string? Place(Placement p, bool elevated = false)
     {
         if (Fits(p) is string why)
         {
             return why;
         }
 
+        if (elevated && Stacking.Loops(_catalogue.Find(p.Piece)!))
+        {
+            return $"{_catalogue.Find(p.Piece)!.Name.ToLowerInvariant()} stands on a pad of its own: it can't go up on legs";
+        }
+
         bool line = _catalogue.Find(p.Piece)?.Gate == GateKind.StartFinish;
-        Change(Track with { Pieces = [.. Track.Pieces, TrackPiece.Of(p)], Laps = line && Track.Laps == 0 ? DefaultLaps : Track.Laps });
+        TrackPiece piece = TrackPiece.Of(p) with { Elevated = elevated };
+        Change(Track with { Pieces = [.. Track.Pieces, piece], Laps = line && Track.Laps == 0 ? DefaultLaps : Track.Laps });
         return null;
     }
+
+    /// <summary>
+    /// Shift and a click on a piece that's laid (his ask, 2026-11-30): elevated to on raised land, or on raised land to
+    /// elevated if it stands clear of the ground. Null if it's switched, a change undone like any other, or why not: a
+    /// loop stands on its own pad, and a road over another is on legs either way.
+    /// </summary>
+    public string? Switch(Placement p)
+    {
+        if (Laid.Placed.FirstOrDefault(q => q.Placement == p) is not PlacedPiece piece)
+        {
+            return $"there's nothing at {p.At} to switch";
+        }
+
+        string name = $"{piece.Def.Name.ToLowerInvariant()} at {p.At}";
+        if (Stacking.Loops(piece.Def))
+        {
+            return $"{name} stands on a pad of its own: it can't go up on legs";
+        }
+
+        if (Crosses(p))
+        {
+            return $"{name} crosses over a road, so it stands on legs either way";
+        }
+
+        if (!piece.Elevated && !StandsClear(p))
+        {
+            return $"{name} stands on the ground: it meets it at an end, or is nowhere more than {ElevatedAboveM:0.0} m above it, so it can't go up on legs";
+        }
+
+        TrackPiece[] pieces = [.. Track.Pieces];
+        int index = Array.FindIndex(pieces, t => t.ToPlacement() == p);
+        pieces[index] = pieces[index] with { Elevated = !piece.Elevated };
+        Change(Track with { Pieces = pieces });
+        return null;
+    }
+
+    /// <summary><see cref="Switch(Placement)"/> for the piece covering a tile, the one nearest a level where roads cross.</summary>
+    public string? Switch(Tile tile, int? level = null) =>
+        (level is int l ? PieceAt(tile, l) : PieceAt(tile)) is PlacedPiece piece ? Switch(piece.Placement) : $"there's nothing at {tile} to switch";
 
     /// <summary>
     /// Takes away the piece covering a tile (where roads cross, the one nearest a level, or the top one if no
@@ -375,7 +524,7 @@ public sealed class TrackEditor
         Laid = Relay();
     }
 
-    /// <summary>The format the track now needs (a circuit 3, ground 2, else 1), so laying it never complains of an old one.</summary>
+    /// <summary>The format the track now needs (an elevated piece 4, a circuit 3, ground 2, else 1), so laying it never complains of an old one.</summary>
     private static Track Tidied(Track track) => track with { Format = track.FormatNeeded, Pieces = track.Pieces ?? [] };
 
     private LaidTrack Relay()

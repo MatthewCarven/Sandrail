@@ -185,7 +185,8 @@ half-pipe left for later.
    a corner, a slope, a gate. The alternatives: **bridge pieces**, a deck straight on pillars (a corner
    later) that alone may cross a road, simpler to check but only straight over a road; or **a pillars
    switch** on each piece, chosen by him and kept in the track file (format 4), so a road could stand on
-   pillars over a valley with nothing under it.
+   pillars over a valley with nothing under it. **His ask, 2026-11-30**: that switch too, beside pillars by
+   themselves (*"both are useful"*): see "Elevated or on raised land" below.
 2. **Which cheap pieces, after crossings.** Recommended: **the steep slopes** with crossings (they make a
    crossing two tiles shorter each side), then **70 m corners and the U-turn hairpin**, then **the hump and
    the tabletop**. Surfaces and the steep-banked corner if he wants them.
@@ -357,6 +358,48 @@ middle and out exactly on its exit road; at 79 and 89 too slow for the top. **Hi
 sprint through it and its mirror image clean at 70, 80 and 90%, at most 0.8 m off its line. Levers: the roll's length (its
 twist), the distance across (its radius and height), the ease, the road's width (its edges dip up to 0.3 m into the ground
 where the roll begins, as a flat road wrapped round a drum must).
+
+## Elevated or on raised land
+
+**His ask, 2026-11-30**: *"when you hold shift and click the piece the land raises to meet the road but if you just
+plain click the road becomes and elevated road if its above the ground level"*, and of the two, *"both are useful"*.
+Decision 1's switch, taken now, beside pillars by themselves; he agreed to the two defaults below and to format 4 now.
+
+- **A plain click** (and Enter or Space) **lays a piece elevated if it stands clear of the ground**: somewhere along it,
+  its road's lowest point across (centre and both edges, so a banked corner's raised outer edge and a road across a
+  hillside don't count) is more than **`ElevatedAboveM`, 1.5 m**, above the bare ground under it. On a seed's ground
+  that's the terrain before any bed; on the plain, the plain. And **a piece that meets the ground is never elevated**:
+  one whose way in or out is no more than 1.5 m above the ground at its edge, which on the plain is level 0. So the hump
+  (2 m at its crest), the tabletop and a jump (its lip 3 m up) laid on the ground stand on it as before, and a slope up
+  from the ground or down to it is earth, as an overpass's ramps are, where measuring alone put the top half of a slope
+  down on legs and its twin going up on earth, and 7 of 8 jumps on generated ground on legs. Measured on seeds 1-10's
+  routes as if laid by hand, 8 of 331 pieces stand clear, none of them jumps. A loop or a corkscrew never is: it stands
+  on its own pad. An elevated piece is a 0.5 m deck on legs, as a crossing's is. A piece on or near the ground sits on
+  it as today.
+- **Shift+click** (and Shift+Enter or Space) **raises the land to meet it**: the bed on a seed's ground, earthworks on
+  the plain, as every piece had before.
+- **Shift+click on a piece already laid switches it**, an undoable change like any other: elevated to raised land, or
+  raised land to elevated if it stands clear. A piece that crosses over a road is on legs either way, and says so.
+- **The status line says which the piece in hand will be**, *"elevated"* or *"on raised land"*, with what Shift does,
+  and the hand is drawn that way, legs and all.
+
+**The model.** An optional field on a placement in the track file, `"elevated": true`, written only where it's true.
+Absent is today's piece, so **every existing track is the same file, build and fingerprint**. A file with an elevated
+piece is **format 4** (`FormatNeeded`), and an older format with one is refused, as laps are before format 3. The
+generator never writes it, so seeds 1-10 and version 1 stand. `Lay` puts an elevated piece on pillars
+(`PlacedPiece.Pillars`, as a crossing's deck; `PlacedPiece.Elevated` says it was asked for), and refuses one on a loop.
+**The bed** lays no fill under an elevated piece, but **still cuts the ground where it rises above the road**, with the
+usual 25° banks, so an elevated road that runs into a hill goes through a cutting rather than being buried. A crossing's
+deck that isn't elevated keeps today's skip exactly, so no existing track's bed moves. **The fingerprint** reads the
+file as saved, so the field is folded in exactly where it's set and nowhere else. **The legs** are Core's as for a
+crossing (`Stacking.Legs`), stood on the bedded ground by `TrackView.BuildLegs`, in the race and the editor alike.
+
+**The rule lives in `TrackEditor`** (`StandsClear`, `ElevatedWhenLaid`, `Place` with the flag, `Switch`), so it's tested
+headless: the threshold, Shift, the switch and its refusals. **Pinned**: every track's fingerprint (the game's and a
+scratch copy of his), seeds 1-10, the 1000 seeds' bench line, and the 18 oracles, all unchanged.
+
+**Built 2026-11-30**, as above; 12 tests, worklog that date. Levers: `ElevatedAboveM` (1.5 m), whether a piece meeting
+the ground may still go up (today it may not, on either ground), and the deck and legs as for crossings.
 
 ## P1 onward: the shortlist, a slice each
 

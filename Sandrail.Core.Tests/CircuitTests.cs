@@ -98,7 +98,7 @@ public class CircuitTests
         Assert.Empty(back.Lay(Catalogue.Value).Problems);
 
         Assert.Contains(track with { Format = 2 } is var two ? two.Lay(Catalogue.Value).Problems : [], p => p.Contains("laps came with format 3"));
-        Assert.Throws<InvalidDataException>(() => Track.Parse(saved.Replace("\"format\": 3", "\"format\": 4")));
+        Assert.Throws<InvalidDataException>(() => Track.Parse(saved.Replace("\"format\": 3", $"\"format\": {Track.CurrentFormat + 1}")));
     }
 
     /// <summary>A sprint can't have a start-finish line, and a circuit can't have a start or a finish gate.</summary>

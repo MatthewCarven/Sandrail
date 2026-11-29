@@ -30,6 +30,13 @@ public sealed record TrackPiece
 
     public bool Mirrored { get; init; }
 
+    /// <summary>
+    /// Whether it stands on legs, a thin deck, rather than on land raised to meet it (PIECES-PLAN, "Elevated or on
+    /// raised land"): chosen in the editor when it's laid, written only when true, and format 4's. Absent is a piece as
+    /// every piece was before, on earthworks or its bed, so no older track changes.
+    /// </summary>
+    public bool Elevated { get; init; }
+
     public Placement ToPlacement() => new(Piece, new Tile(At[0], At[1]), Level, (int)Facing, Mirrored);
 
     public static TrackPiece Of(Placement p) => new()
@@ -63,11 +70,12 @@ public sealed record Track
 {
     /// <summary>
     /// The newest format this build reads. A file says which it's written in: 1 for a track on the plain,
-    /// 2 for one that carries its own ground (M3-PLAN fact 8), 3 for a circuit (M3g). <see cref="Save"/>
-    /// writes the oldest it can, so a track on the plain reads in any build that reads tracks at all, and a
-    /// build that has never heard of laps refuses a circuit rather than laying it wrongly.
+    /// 2 for one that carries its own ground (M3-PLAN fact 8), 3 for a circuit (M3g), 4 for one with an elevated
+    /// piece (PIECES-PLAN, "Elevated or on raised land"). <see cref="Save"/> writes the oldest it can, so a track on
+    /// the plain reads in any build that reads tracks at all, and a build that has never heard of laps refuses a
+    /// circuit rather than laying it wrongly, as one that has never heard of legs refuses an elevated road.
     /// </summary>
-    public const int CurrentFormat = 3;
+    public const int CurrentFormat = 4;
 
     /// <summary>The most laps a circuit may be run over.</summary>
     public const int MaxLaps = 99;
@@ -112,8 +120,11 @@ public sealed record Track
     /// <summary>Whether it's a circuit: run in laps, round to where it started.</summary>
     public bool Circuit => Laps > 0;
 
-    /// <summary>The format a file of this track is written in: 3 for a circuit, 2 if it carries ground, 1 if neither.</summary>
-    public int FormatNeeded => Circuit ? 3 : Ground is null ? 1 : 2;
+    /// <summary>Whether any of its pieces is elevated, which only format 4 holds.</summary>
+    public bool HasElevated => (Pieces ?? []).Any(p => p is { Elevated: true });
+
+    /// <summary>The format a file of this track is written in: 4 with an elevated piece, 3 for a circuit, 2 if it carries ground, 1 if none of those.</summary>
+    public int FormatNeeded => HasElevated ? 4 : Circuit ? 3 : Ground is null ? 1 : 2;
 
     /// <summary>Reads a track file, refusing what isn't one: not JSON, another format, or an unknown field or value.</summary>
     /// <remarks>Whether its pieces fit together is <see cref="Lay"/>'s question, which needs the catalogue.</remarks>
@@ -180,8 +191,8 @@ public sealed record Track
     }
 
     /// <summary>
-    /// The track as a file: two-space indents and one placement a line, a level only when it isn't 0 and
-    /// mirrored only when it is, which is how the game's own tracks are written by hand.
+    /// The track as a file: two-space indents and one placement a line, a level only when it isn't 0, and
+    /// mirrored and elevated only when they are, which is how the game's own tracks are written by hand.
     /// </summary>
     public string Save()
     {
@@ -221,6 +232,11 @@ public sealed record Track
                 if (p.Mirrored)
                 {
                     text.Append(", \"mirrored\": true");
+                }
+
+                if (p.Elevated)
+                {
+                    text.Append(", \"elevated\": true");
                 }
 
                 text.Append(i + 1 < Pieces.Length ? " },\n" : " }\n");
@@ -366,6 +382,10 @@ internal sealed class TrackLayer(Track track, PieceCatalogue catalogue, bool hol
         {
             _problems.Add($"a format {track.Format} track has no laps; laps came with format 3");
         }
+        else if (track.Format < 4 && track.HasElevated)
+        {
+            _problems.Add($"a format {track.Format} track has no elevated pieces; they came with format 4");
+        }
 
         if (track.Laps is < 0 or > Track.MaxLaps)
         {
@@ -431,7 +451,14 @@ internal sealed class TrackLayer(Track track, PieceCatalogue catalogue, bool hol
                 continue;
             }
 
-            _placed.Add(new PlacedPiece(def, entry.ToPlacement()));
+            // A loop or a corkscrew stands on a pad of its own (M3c), and legs under a road that turns over would stand on it.
+            bool loops = Stacking.Loops(def);
+            if (entry.Elevated && loops)
+            {
+                _problems.Add($"pieces[{i}] ({entry.Piece} at ({entry.At[0]}, {entry.At[1]})): is elevated, and a road that turns over stands on a pad of its own, never on legs");
+            }
+
+            _placed.Add(new PlacedPiece(def, entry.ToPlacement()) { Elevated = entry.Elevated && !loops });
             _index.Add(i);
         }
     }
@@ -507,12 +534,18 @@ internal sealed class TrackLayer(Track track, PieceCatalogue catalogue, bool hol
             + $"{Stacking.ClearanceM:0} m: {levels} level{(levels == 1 ? string.Empty : "s")} more between them";
     }
 
-    /// <summary>Every piece with road under it goes up on pillars (PIECES-PLAN, the model): a thin deck on legs.</summary>
+    /// <summary>
+    /// Every piece with road under it goes up on pillars (PIECES-PLAN, the model), and every piece elevated in the file
+    /// ("Elevated or on raised land"): a thin deck on legs.
+    /// </summary>
     private void Raise()
     {
-        foreach (int k in _raised)
+        for (int k = 0; k < _placed.Count; k++)
         {
-            _placed[k] = _placed[k].With(pillars: true);
+            if (_raised.Contains(k) || _placed[k].Elevated)
+            {
+                _placed[k] = _placed[k].With(pillars: true);
+            }
         }
     }
 

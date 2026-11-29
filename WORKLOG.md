@@ -2,6 +2,54 @@
 
 Newest first. What happened and why; findings worth keeping.
 
+## 2026-11-30 — Elevated or on raised land (PIECES-PLAN)
+
+His ask: *"when you hold shift and click the piece the land raises to meet the road but if you just plain click the road
+becomes and elevated road if its above the ground level"*, and *"both are useful"*. PIECES-PLAN decision 1's switch,
+beside pillars by themselves, in the track file now (he agreed to format 4). Written up first as "Elevated or on raised
+land" in PIECES-PLAN.
+
+- **A plain click** (Enter, Space) **lays a piece on legs where it stands clear of the ground**: somewhere along it, the
+  lowest of its road's middle and edges is more than 1.5 m (`TrackEditor.ElevatedAboveM`) over the bare ground, the
+  seed's terrain before any bed, or the plain. **Shift** raises the land to meet it, the bed or earthworks every piece had
+  before. **Shift and a click on a laid road switches it**, undoable; a loop says it stands on its own pad, a road over a
+  road that it's on legs either way, a road on the ground that it stands on it. Shift+Enter with the
+  free cursor on a laid road switches it too. The status line has a STANDS row (*"elevated, on legs · hold Shift: on
+  raised land"*, *"on raised land · let go of Shift: elevated, on legs"*, *"on the ground"*, *"on legs, over the road
+  below"*), the piece in hand is drawn that way, legs and all, a laid elevated road says so under the cursor, and the help
+  is four lines with Shift's own.
+- **The file**: `"elevated": true` on a placement, written only where it's true. A track with one is **format 4**
+  (`FormatNeeded`); an older format with one is refused, as laps before format 3. Absent is the piece as it was, so every
+  existing track is the same file, build and fingerprint (the fingerprint reads the file as saved). The generator never
+  writes it.
+- **`Lay`** puts an elevated piece on pillars, as a crossing's deck (`PlacedPiece.Elevated` says it was asked for), and
+  refuses one on a loop or corkscrew. **The bed** fills nothing under an elevated piece but **still cuts the ground where
+  it rises above the road**, with the 25° banks, so a road on legs into a hill goes through a cutting; a crossing's deck
+  that isn't elevated is skipped as before. The game builds both as a 0.5 m deck on Core's legs (`TrackView.BuildLegs`),
+  in the race, a test drive and the editor, on the plain and a seed's ground. The editor and Core now share one bare
+  terrain (`TrackEditor.BareGround`).
+
+**One departure from the rule as agreed: a piece that meets the ground stays on it.** Measured alone ("more than 1.5 m up
+somewhere"), a slope down to the plain went on legs for its top half while its twin going up stayed on earth, the hump
+(2 m at its crest) went on legs on the plain, and on generated ground 7 of 8 launch ramps and 7 of 8 landings went on
+legs, their lips 3 m up. So a piece whose way in or out is no more than 1.5 m over the ground at its edge, which on the
+plain is level 0, is never elevated: jumps and humps on the ground stand on it, and a slope up from or down to the ground
+is earth, as an overpass's ramps are. Laid by hand along seeds 1-10's routes, 8 of 331 pieces would stand clear (2%,
+none of them jumps; 43 before this). Across his seed 75757's valley on row 9 (19 m deep), a road laid straight at level 0
+by plain clicks stands on legs for the eight tiles over the valley and on its bed at each rim; with Shift throughout it's
+a dirt embankment.
+
+**Checks**, against main's 7caf46e: 474 tests (12 new: format 4 round-trips, an older format refused, the shakedown and
+the crossover keep their fingerprints, an elevated straight over a valley on legs with no fill and legs to the ground, one
+through a hill cut as the bed cuts any road, a crossing's deck's bed as before, the plain's and a seed's rule, a piece
+meeting the ground stays on it, the switch and its refusals, a loop never elevated). The headless check is clean. **The
+eighteen oracles are identical**, the bench's `--fingerprints` on a scratch copy of his tracks is identical line for line
+(21), and `--generate --seeds=1000` is identical but for its timings. Screenshots: the editor over his valley, the
+piece in hand drawn green on legs with STANDS saying so; the valley from the side, a viaduct, and with Shift an embankment;
+a test drive along the deck; a sprint on the plain up an earth ramp onto a road on legs, one Shift-laid block of
+earthworks in it, round a banked corner on legs and down. Not driven by hand: Shift and the clicks themselves (the rule
+and the switch are Core's, tested; the shots are of tracks laid by that rule).
+
 ## 2026-11-30 — The editor at the grid's edge
 
 His report: *"i'm having some trouble placeing corners and other track pieces near the edge of the map"*, the piece

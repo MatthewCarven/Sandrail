@@ -45,11 +45,18 @@ public sealed class PlacedPiece(PieceDef def, Placement placement)
     public Placement Placement { get; } = placement;
 
     /// <summary>
-    /// Whether it stands on pillars, a thin deck on legs, because another road runs under it (PIECES-PLAN, the
-    /// model): worked out by <see cref="Track.Lay"/> from where the pieces are, never kept in the file. A piece
-    /// with nothing under it stands on earthworks, as every piece did before crossings.
+    /// Whether it stands on pillars, a thin deck on legs: because another road runs under it (PIECES-PLAN, the model),
+    /// worked out by <see cref="Track.Lay"/> from where the pieces are, or because the file says it's
+    /// <see cref="Elevated"/>. Any other piece stands on earthworks, as every piece did before crossings.
     /// </summary>
     public bool Pillars { get; init; }
+
+    /// <summary>
+    /// Whether the file asks for it on legs (PIECES-PLAN, "Elevated or on raised land"), so the bed only cuts the ground
+    /// where it rises above it and lays no fill; never on a loop. A crossing's deck that isn't is skipped by the bed as
+    /// it always was.
+    /// </summary>
+    public bool Elevated { get; init; }
 
     /// <summary>
     /// Whether its first step keeps its bank full from its way in, because it's joined there to a banked corner turning
@@ -63,6 +70,7 @@ public sealed class PlacedPiece(PieceDef def, Placement placement)
     /// <summary>The same piece in the same place, with what <see cref="Track.Lay"/> works out changed.</summary>
     public PlacedPiece With(bool? pillars = null, bool? holdsBankIn = null, bool? holdsBankOut = null) => new(Def, Placement)
     {
+        Elevated = Elevated,
         Pillars = pillars ?? Pillars,
         HoldsBankIn = holdsBankIn ?? HoldsBankIn,
         HoldsBankOut = holdsBankOut ?? HoldsBankOut,

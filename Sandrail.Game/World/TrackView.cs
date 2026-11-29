@@ -13,7 +13,8 @@ namespace Sandrail.Game.World;
 /// </summary>
 /// <remarks>
 /// <b>A raised piece sits on earthworks</b> (M2-PLAN fact 8): its slab runs down past the plain, as the
-/// test ground's jump and plateau do, because there's no terrain to stand pillars on until M3.
+/// test ground's jump and plateau do, because there's no terrain to stand pillars on until M3. A piece on pillars, over
+/// a road (PIECES-PLAN, crossings) or elevated in its file ("Elevated or on raised land"), is a thin deck on legs.
 /// </remarks>
 public static class TrackView
 {
@@ -203,8 +204,9 @@ public static class TrackView
 
     /// <summary>
     /// The legs under the pieces on pillars (PIECES-PLAN, the model), as Core placed them: grey posts from each
-    /// deck's underside down into the ground, with colliders, since a car that leaves the road can hit one. Nothing
-    /// at all on a track that never crosses itself.
+    /// deck's underside down into the ground, with colliders, since a car that leaves the road can hit one; where the
+    /// deck is in a cutting, its leg is a stub hidden under it. Nothing at all on a track that never crosses itself and
+    /// has nothing elevated.
     /// </summary>
     /// <param name="parent">Where they go.</param>
     /// <param name="legs">Core's legs.</param>

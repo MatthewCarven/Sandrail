@@ -31,6 +31,11 @@ namespace Sandrail.Game.Editor;
 /// wheel picks the piece (Ctrl and the wheel zoom), and the palette's names are buttons.
 /// </para>
 /// <para>
+/// <b>Elevated or on raised land</b> (PIECES-PLAN, his ask of 2026-11-30): a click, Enter or Space lays a piece
+/// that stands clear of the ground on legs, and with Shift held raises the land to meet it instead; Shift and a click
+/// on a laid road switches it. The status line says which the piece in hand will be, and it's drawn that way.
+/// </para>
+/// <para>
 /// <b>Only what changed is built</b> (fact 3): a placed piece is built alone, in about a millisecond and a
 /// half, and one taken away is freed; nothing else is touched.
 /// </para>
@@ -77,6 +82,10 @@ public partial class EditorView : Node3D
     private Node3D? _hand;
     private Placement? _handShown;
     private bool _handShownFits;
+    private bool _handShownLegs;
+
+    /// <summary>How the piece in hand stands, kept for the placement, Shift and the track it was worked out on.</summary>
+    private (Placement Hand, bool Shift, LaidTrack Laid, (bool Legs, string Words) Footing)? _footingOf;
     private Label _status = null!;
     private Label _problems = null!;
     private Label _note = null!;
@@ -190,9 +199,10 @@ public partial class EditorView : Node3D
 
         // On a seed's ground (M5d): the terrain as it is, and its bed under the pieces, built now, then caught up in
         // the background a moment after each change. Only its looks: the editor drives nothing, so no collider.
-        if (Editor.Track.Ground is TrackGround ground)
+        if (Editor.BareGround is Sandrail.Core.Generation.Terrain bare)
         {
-            _bare = new Sandrail.Core.Generation.Terrain(ground.Seed, ground.Terrain);
+            // The editor's own, which it measures standing clear on (PIECES-PLAN, "Elevated or on raised land").
+            _bare = bare;
             _bedded = Sandrail.Core.Generation.Bed.Lay(_bare, Editor.Laid.Placed);
             for (int i = 0; i < Squares; i++)
             {
@@ -292,7 +302,14 @@ public partial class EditorView : Node3D
         bool zoom = click.CtrlPressed;
         switch (click.ButtonIndex)
         {
-            case MouseButton.Left when Pointed(click.Position) is Tile at:
+            case MouseButton.Left when Pointed(click.Position, out PlacedPiece? hit) is Tile at:
+                // Shift and a click on a road that's laid switches it, elevated or on raised land (his ask, 2026-11-30).
+                if (click.ShiftPressed && hit is not null)
+                {
+                    SwitchPiece(hit);
+                    break;
+                }
+
                 // A click on the piece in hand at the road's end lays it there; anywhere else puts the free cursor
                 // there first, where the tile just past an open end snaps the piece onto that end.
                 if (!(_atEnd && HandTiles().Contains(at)))
@@ -302,7 +319,7 @@ public partial class EditorView : Node3D
                     FollowGround();
                 }
 
-                PlaceHand();
+                PlaceHand(raiseLand: click.ShiftPressed);
                 break;
             case MouseButton.Right when Pointed(click.Position) is Tile at:
                 Act(Editor.Erase(at), "Taken away.");
@@ -403,7 +420,17 @@ public partial class EditorView : Node3D
                 NextLaps();
                 break;
             case Key.Enter or Key.KpEnter or Key.Space:
-                PlaceHand();
+                // Shift raises the land to meet the piece; with the free cursor on a laid road it can't go on, Shift
+                // switches that road instead, as Shift and a click does.
+                if (key.ShiftPressed && !Snapped && Hand().Why is not null && Editor.PieceAt(_cursor, _level) is PlacedPiece laid)
+                {
+                    SwitchPiece(laid);
+                }
+                else
+                {
+                    PlaceHand(raiseLand: key.ShiftPressed);
+                }
+
                 break;
             case Key.Backspace when _atEnd && CurrentEnd is WorldConnector end:
                 // At the road's end, Backspace takes back the piece the road ends on.
@@ -455,7 +482,8 @@ public partial class EditorView : Node3D
             _turn = hand.Rotation;
         }
 
-        ShowHand(hand, why is null);
+        (bool legs, string stands) = Footing(hand, Input.IsKeyPressed(Key.Shift));
+        ShowHand(hand, why is null, legs);
         CatchUpGround(delta);
 
         if (_saveBox.Visible && Input.IsActionJustPressed(Controls.Menu))
@@ -488,6 +516,7 @@ public partial class EditorView : Node3D
             + (Editor.Track.Circuit ? $"       A circuit of {Editor.Track.Laps} laps (L for more)" : "       A sprint")
             + (Editor.Track.Ground is TrackGround g ? $", on seed {g.Seed}'s ground{(_groundTask is not null || _groundDirty ? ", catching up" : string.Empty)}\n" : "\n")
             + $"PIECE  {def.Name}{Side(def)}\n"
+            + (stands.Length > 0 ? $"STANDS {stands}\n" : string.Empty)
             + $"AT     {where}"
             + (why is null ? string.Empty : $"\n       {char.ToUpperInvariant(why[0])}{why[1..]}");
     }
@@ -523,6 +552,40 @@ public partial class EditorView : Node3D
         }
 
         return (new Placement(def.Id, First(end), end.Level, (int)end.Facing, _mirrored), cannot);
+    }
+
+    /// <summary>
+    /// How the piece in hand will stand, and what the status line says of it (PIECES-PLAN, "Elevated or on raised land"):
+    /// on legs over a road whatever's asked; where it stands clear of the ground, elevated on legs, or with Shift held on
+    /// raised land; otherwise on the ground. Nothing to say of a loop, which stands on its own pad.
+    /// </summary>
+    private (bool Legs, string Words) Footing(Placement hand, bool shift)
+    {
+        if (_footingOf is { } kept && kept.Hand == hand && kept.Shift == shift && ReferenceEquals(kept.Laid, Editor.Laid))
+        {
+            return kept.Footing;
+        }
+
+        PieceDef def = Catalogue.Find(hand.Piece) ?? _palette[_piece];
+        bool elevated = Editor.ElevatedWhenLaid(hand, raiseLand: shift);
+        bool crosses = Editor.Crosses(hand);
+        string words = Stacking.Loops(def) ? string.Empty
+            : crosses ? "on legs, over the road below"
+            : elevated ? "elevated, on legs  ·  hold Shift: on raised land"
+            : Editor.StandsClear(hand) ? "on raised land  ·  let go of Shift: elevated, on legs"
+            : "on the ground";
+        (bool, string) footing = (crosses || elevated, words);
+        _footingOf = (hand, shift, Editor.Laid, footing);
+        return footing;
+    }
+
+    /// <summary>Shift and a click on a laid road (his ask, 2026-11-30): elevated to raised land or back, or why it can't be.</summary>
+    private void SwitchPiece(PlacedPiece piece)
+    {
+        string? refused = Editor.Switch(piece.Placement);
+        bool elevated = Editor.Laid.Placed.FirstOrDefault(p => p.Placement == piece.Placement)?.Elevated == true;
+        string which = $"The {Short(piece.Def)} at {piece.Placement.At}";
+        Act(refused, elevated ? $"{which} is elevated now, on legs." : $"{which} is on raised land now.");
     }
 
     /// <summary>The tile a piece laid onto an open end begins on: across the edge, or across a jump's gap.</summary>
@@ -630,8 +693,11 @@ public partial class EditorView : Node3D
         _endIndex = index;
     }
 
-    /// <summary>Places the piece in hand; laid, the cursor goes on to its end if it has an open one.</summary>
-    private void PlaceHand()
+    /// <summary>
+    /// Places the piece in hand, elevated if it stands clear of the ground, or with <paramref name="raiseLand"/> (Shift)
+    /// on land raised to meet it; laid, the cursor goes on to its end if it has an open one.
+    /// </summary>
+    private void PlaceHand(bool raiseLand = false)
     {
         (Placement hand, string? why) = Hand();
         if (why is not null)
@@ -640,7 +706,9 @@ public partial class EditorView : Node3D
             return;
         }
 
-        string? refused = Editor.Place(hand);
+        bool elevated = Editor.ElevatedWhenLaid(hand, raiseLand);
+        string how = elevated ? ", elevated" : raiseLand && Editor.StandsClear(hand) ? ", on raised land" : string.Empty;
+        string? refused = Editor.Place(hand, elevated);
         if (refused is not null)
         {
             Act(refused, string.Empty);
@@ -676,7 +744,7 @@ public partial class EditorView : Node3D
 
         Rebuild();
         Changed();
-        Say($"Laid the {Short(laid?.Def ?? _palette[_piece])}.", 2.0);
+        Say($"Laid the {Short(laid?.Def ?? _palette[_piece])}{how}.", 2.0);
     }
 
     private void Pick(int index)
@@ -943,8 +1011,12 @@ public partial class EditorView : Node3D
     /// at the road's end when it stood above the ground, so moving over it freed the cursor and the piece dropped off the
     /// road's end (*"I want this to happen but this happens, how do we get both?"*). Both are things drawn, so both count.
     /// </remarks>
-    private Tile? Pointed(Vector2 screen)
+    private Tile? Pointed(Vector2 screen) => Pointed(screen, out _);
+
+    /// <summary><see cref="Pointed(Vector2)"/>, and the laid road the pointer's on, if it's on one rather than the piece in hand or the ground.</summary>
+    private Tile? Pointed(Vector2 screen, out PlacedPiece? hit)
     {
+        hit = null;
         Vector3 from = _camera.ProjectRayOrigin(screen);
         Vector3 ray = _camera.ProjectRayNormal(screen);
         if (ray.Y > -1e-4f)
@@ -977,6 +1049,7 @@ public partial class EditorView : Node3D
                 {
                     if (OnRoad(SpanOf(piece, piece, tile), p.Y))
                     {
+                        hit = piece;
                         return tile;
                     }
                 }
@@ -1050,12 +1123,12 @@ public partial class EditorView : Node3D
 
         if (there.Count == 1)
         {
-            return $", on the {Short(there[0].Def)}";
+            return $", on the {Short(there[0].Def)}{(there[0].Elevated ? " (elevated)" : string.Empty)}";
         }
 
         PlacedPiece? nearest = Editor.PieceAt(tile, _level);
         return ", on " + string.Join(" over ", there.Reverse().Select(p =>
-            $"the {Short(p.Def)} (level {p.Placement.Level}{(ReferenceEquals(p, nearest) ? ", Delete takes it" : string.Empty)})"));
+            $"the {Short(p.Def)} (level {p.Placement.Level}{(p.Elevated ? ", elevated" : string.Empty)}{(ReferenceEquals(p, nearest) ? ", Delete takes it" : string.Empty)})"));
     }
 
     /// <summary>A problem in the editor's words: "the corner-30 at (14, 13)" for the file's "pieces[3] (base:corner-30 at (14, 13))".</summary>
@@ -1152,18 +1225,25 @@ public partial class EditorView : Node3D
         AddChild(_legs);
     }
 
-    /// <summary>The piece in hand where it would go, built again only when it moves or changes.</summary>
-    private void ShowHand(Placement hand, bool fits)
+    /// <summary>The piece in hand where it would go, on legs if it would be, built again only when it moves or changes.</summary>
+    private void ShowHand(Placement hand, bool fits, bool legs)
     {
-        if (hand == _handShown && fits == _handShownFits)
+        if (hand == _handShown && fits == _handShownFits && legs == _handShownLegs)
         {
             return;
         }
 
         _handShown = hand;
         _handShownFits = fits;
+        _handShownLegs = legs;
         _hand?.QueueFree();
-        _hand = TrackView.BuildOne(new PlacedPiece(_palette[_piece], hand), _bare);
+        var held = new PlacedPiece(_palette[_piece], hand) { Pillars = legs };
+        _hand = TrackView.BuildOne(held, _bare);
+        if (legs)
+        {
+            Sandrail.Core.Generation.Terrain? ground = _bedded ?? _bare;
+            TrackView.BuildLegs(_hand, Stacking.Legs(held, Editor.Laid.Placed), ground is null ? null : ground.HeightAt);
+        }
         foreach (CollisionObject3D body in _hand.FindChildren("*", "CollisionObject3D", true, false).OfType<CollisionObject3D>())
         {
             body.CollisionLayer = 0;
@@ -1195,11 +1275,12 @@ public partial class EditorView : Node3D
         _problems = Panel(layer, 15, new Vector2(-24.0f, 20.0f), right: true);
         _problems.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _problems.CustomMinimumSize = new Vector2(520.0f, 0.0f);
-        _note = Panel(layer, 18, new Vector2(24.0f, -92.0f), bottom: true);
+        _note = Panel(layer, 18, new Vector2(24.0f, -114.0f), bottom: true);
         Label keys = Panel(layer, 15, new Vector2(24.0f, -20.0f), bottom: true);
-        keys.Text = "Tab: drive it  ·  Ctrl+S: save  ·  Enter/click: lay  ·  Backspace: take back  ·  wheel, [ ], 1-9: piece  ·  Q/E: left/right (free: turn)  ·  M: mirror\n"
-            + "F: road's end  ·  N: next end  ·  arrows/mouse: free cursor  ·  PgUp/PgDn: level  ·  Del/right click: take away  ·  Ctrl+Z/Y: undo/redo  ·  L: laps\n"
-            + "Hold the scroll button and drag: move the view  ·  Ctrl+wheel or -/+: zoom  ·  C: turn the view  ·  Esc: menu";
+        keys.Text = "Tab: drive it  ·  Ctrl+S: save  ·  Enter/click: lay, on legs where it stands clear of the ground  ·  Backspace: take back\n"
+            + "Shift+Enter/click: lay on raised land  ·  Shift+click on a laid road: switch it, on legs or on raised land\n"
+            + "wheel, [ ], 1-9: piece  ·  Q/E: left/right (free: turn)  ·  M: mirror  ·  F: road's end  ·  N: next end  ·  arrows/mouse: free cursor  ·  PgUp/PgDn: level\n"
+            + "Del/right click: take away  ·  Ctrl+Z/Y: undo/redo  ·  L: laps  ·  scroll button held: drag the view  ·  Ctrl+wheel or -/+: zoom  ·  C: turn the view  ·  Esc: menu";
 
         // The name box for saving (decision 6), in the middle, hidden until Ctrl+S.
         _saveBox = new PanelContainer { Visible = false };
