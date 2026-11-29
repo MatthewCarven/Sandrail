@@ -299,6 +299,7 @@ public static class Program
     /// of his saved tracks, never the folder itself). On generated ground the bed is laid under the route of a
     /// sound track and under every piece of an unsound one, and only a sound track has rocks, as in the game.
     /// Run before and after a change to the pieces or the track layer, the two outputs must match line for line.
+    /// A track with joints that hold their bank (BANKS-PLAN) says how many.
     /// </summary>
     private static int FingerprintsArm(string[] args)
     {
@@ -342,7 +343,10 @@ public static class Program
                     print = Sandrail.Core.Tracks.TrackFingerprint.Of(track, catalogue);
                 }
 
+                // Joints that hold their bank (BANKS-PLAN), said only where there are any, so a track without reads as it did.
+                int held = laid.Placed.Count(p => p.HoldsBankOut);
                 Console.WriteLine($"{Path.GetFileName(file)}: {track.Id} {print} | {laid.Placed.Count} pieces, route {laid.Route.Count}, {laid.LengthM:F1} m | "
+                    + (held > 0 ? $"{held} joint{(held == 1 ? string.Empty : "s")} banked through | " : string.Empty)
                     + (whole ? "sound" : $"{laid.Problems.Count} problems: {string.Join("; ", laid.Problems)}"));
             }
         }

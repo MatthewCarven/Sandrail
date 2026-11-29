@@ -51,6 +51,38 @@ public sealed class PlacedPiece(PieceDef def, Placement placement)
     /// </summary>
     public bool Pillars { get; init; }
 
+    /// <summary>
+    /// Whether its first step keeps its bank full from its way in, because it's joined there to a banked corner turning
+    /// the same way (BANKS-PLAN, the model): worked out by <see cref="Track.Lay"/>, never kept in the file.
+    /// </summary>
+    public bool HoldsBankIn { get; init; }
+
+    /// <summary>Whether its last step keeps its bank full to its way out, for the same reason.</summary>
+    public bool HoldsBankOut { get; init; }
+
+    /// <summary>The same piece in the same place, with what <see cref="Track.Lay"/> works out changed.</summary>
+    public PlacedPiece With(bool? pillars = null, bool? holdsBankIn = null, bool? holdsBankOut = null) => new(Def, Placement)
+    {
+        Pillars = pillars ?? Pillars,
+        HoldsBankIn = holdsBankIn ?? HoldsBankIn,
+        HoldsBankOut = holdsBankOut ?? HoldsBankOut,
+    };
+
+    /// <summary>
+    /// Whether a bank carries through the joint from this piece's way out into the next one's way in (BANKS-PLAN, the
+    /// model): the steps that meet there are both arc turns (no gradual ends, no climb), banked by the same angle, and
+    /// turning the same way on the grid. Then neither eases to flat there.
+    /// </summary>
+    public bool CarriesBankInto(PlacedPiece next) =>
+        HeldArc(Def.Path[^1]) is TurnStep last
+        && HeldArc(next.Def.Path[0]) is TurnStep first
+        && last.Bank == first.Bank
+        && MathF.Sign(last.Angle) * (Placement.Mirrored ? -1 : 1) == MathF.Sign(first.Angle) * (next.Placement.Mirrored ? -1 : 1);
+
+    /// <summary>A step's turn if it's a banked arc, which is what can hold its bank at a joint; null otherwise.</summary>
+    private static TurnStep? HeldArc(PathStep step) =>
+        step.Turn is { Transition: null, Rise: null } turn && turn.Bank > 0.0f && turn.Angle != 0.0f ? turn : null;
+
     /// <summary>The way the piece is driven, on the grid.</summary>
     public Compass Forward => TrackGrid.Turned(Compass.North, Placement.Rotation);
 
@@ -115,8 +147,9 @@ public sealed class PlacedPiece(PieceDef def, Placement placement)
     {
         float sign = Placement.Mirrored ? -1.0f : 1.0f;
         var chain = new Chain(Start);
-        foreach (PathStep step in Def.Path)
+        for (int k = 0; k < Def.Path.Length; k++)
         {
+            PathStep step = Def.Path[k];
             if (step.Line is float line)
             {
                 chain.Line(line);
@@ -142,7 +175,9 @@ public sealed class PlacedPiece(PieceDef def, Placement placement)
             }
             else if (step.Turn is TurnStep turn)
             {
-                chain.Turn(sign * turn.Angle, turn.Radius, turn.Bank, turn.Bank > 0.0f ? Def.WidthM / 2.0f : 0.0f, turn.Ease);
+                // Held only where Lay found a joint, which it does only for a banked arc's end.
+                chain.Turn(sign * turn.Angle, turn.Radius, turn.Bank, turn.Bank > 0.0f ? Def.WidthM / 2.0f : 0.0f, turn.Ease,
+                    holdIn: k == 0 && HoldsBankIn, holdOut: k == Def.Path.Length - 1 && HoldsBankOut);
             }
             else if (step.Loop is LoopStep loop)
             {

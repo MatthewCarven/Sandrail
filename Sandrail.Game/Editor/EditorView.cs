@@ -58,8 +58,14 @@ public partial class EditorView : Node3D
 
     private readonly Dictionary<Placement, Node3D> _built = new();
 
-    /// <summary>The built pieces that went up on pillars, so one is built again when a road goes under it or comes away.</summary>
-    private readonly HashSet<Placement> _builtOnPillars = new();
+    /// <summary>
+    /// What each built piece was built as, of what Lay works out from its neighbours: on pillars, and holding its bank at
+    /// either end (BANKS-PLAN). One is built again when that changes: a road laid under it or taken away, a banked corner
+    /// joined to it or erased.
+    /// </summary>
+    private readonly Dictionary<Placement, (bool Pillars, bool HoldsIn, bool HoldsOut)> _builtAs = new();
+
+    private static (bool, bool, bool) BuiltAs(PlacedPiece p) => (p.Pillars, p.HoldsBankIn, p.HoldsBankOut);
 
     /// <summary>The legs under the pieces on pillars, built again with every change: a handful of boxes.</summary>
     private Node3D? _legs;
@@ -992,12 +998,13 @@ public partial class EditorView : Node3D
     {
         var now = Editor.Laid.Placed.ToDictionary(p => p.Placement);
 
-        // Gone, or gone up onto pillars or down off them since it was built (a road laid under it, or taken away).
-        foreach (Placement gone in _built.Keys.Where(k => !now.TryGetValue(k, out PlacedPiece? p) || p.Pillars != _builtOnPillars.Contains(k)).ToList())
+        // Gone, or changed by its neighbours since it was built: up onto pillars or down off them (a road laid under it,
+        // or taken away), or holding its bank at an end or no longer (a banked corner joined to it, or erased).
+        foreach (Placement gone in _built.Keys.Where(k => !now.TryGetValue(k, out PlacedPiece? p) || BuiltAs(p) != _builtAs[k]).ToList())
         {
             _built[gone].QueueFree();
             _built.Remove(gone);
-            _builtOnPillars.Remove(gone);
+            _builtAs.Remove(gone);
         }
 
         foreach ((Placement p, PlacedPiece piece) in now)
@@ -1007,10 +1014,7 @@ public partial class EditorView : Node3D
                 Node3D node = TrackView.BuildOne(piece, _bare);
                 AddChild(node);
                 _built[p] = node;
-                if (piece.Pillars)
-                {
-                    _builtOnPillars.Add(p);
-                }
+                _builtAs[p] = BuiltAs(piece);
             }
         }
 

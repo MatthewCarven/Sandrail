@@ -237,7 +237,18 @@ public sealed record Track
     /// Puts the track on the grid against a catalogue: every placement whose piece exists, every way the
     /// track is unsound, in words, and its route from the start to the finish.
     /// </summary>
-    public LaidTrack Lay(PieceCatalogue catalogue) => new TrackLayer(this, catalogue).Lay();
+    /// <param name="catalogue">What its pieces are.</param>
+    /// <param name="holdBanks">
+    /// Whether banked corners joined turning the same way keep their bank through the joint (BANKS-PLAN), as every track
+    /// is driven. Only the generator asks for them flat, so its stunts are chosen on the road they always were (fact 8).
+    /// </param>
+    public LaidTrack Lay(PieceCatalogue catalogue, bool holdBanks = true) => new TrackLayer(this, catalogue, holdBanks).Lay();
+
+    /// <summary>
+    /// Which placements hold their bank at a joint, by their index in the file, and at which end (BANKS-PLAN): what
+    /// <see cref="Lay"/> works out, without the rest of laying it. Empty on a track with no such joint.
+    /// </summary>
+    public IReadOnlyList<(int Piece, bool In, bool Out)> HeldBanks(PieceCatalogue catalogue) => new TrackLayer(this, catalogue, true).Held();
 
     private static string Quote(string text) => JsonSerializer.Serialize(text, TextOptions);
 
@@ -304,7 +315,7 @@ public sealed class LaidTrack(Track track, IReadOnlyList<PlacedPiece> placed, IR
 }
 
 /// <summary>The validation, written out one rule at a time (M2-PLAN, "The model": a track's refusals).</summary>
-internal sealed class TrackLayer(Track track, PieceCatalogue catalogue)
+internal sealed class TrackLayer(Track track, PieceCatalogue catalogue, bool holdBanks)
 {
     private readonly List<string> _problems = new();
     private readonly List<PlacedPiece> _placed = new();
@@ -319,11 +330,23 @@ internal sealed class TrackLayer(Track track, PieceCatalogue catalogue)
     {
         Header();
         Place();
+        Hold();
         Cover();
         Raise();
         Connect();
         List<PlacedPiece> route = Route();
         return new LaidTrack(track, _placed, _problems, route);
+    }
+
+    /// <summary>The placements that hold their bank at a joint, by index in the file: <see cref="Track.HeldBanks"/>.</summary>
+    public List<(int Piece, bool In, bool Out)> Held()
+    {
+        Place();
+        Hold();
+        return Enumerable.Range(0, _placed.Count)
+            .Where(k => _placed[k].HoldsBankIn || _placed[k].HoldsBankOut)
+            .Select(k => (_index[k], _placed[k].HoldsBankIn, _placed[k].HoldsBankOut))
+            .ToList();
     }
 
     /// <summary>How a message names a placement: its index in the file, its piece and its tile.</summary>
@@ -489,7 +512,55 @@ internal sealed class TrackLayer(Track track, PieceCatalogue catalogue)
     {
         foreach (int k in _raised)
         {
-            _placed[k] = new PlacedPiece(_placed[k].Def, _placed[k].Placement) { Pillars = true };
+            _placed[k] = _placed[k].With(pillars: true);
+        }
+    }
+
+    /// <summary>
+    /// The bank carried through every joint between two banked corners turning the same way (BANKS-PLAN, the model).
+    /// A joint is found by connection, a road way out and the way in across its edge at its level, so it's found on a
+    /// track still being built too, and a circuit's last piece into its first is one like any other. Done before the
+    /// tiles are covered, so a crossing over a joint is measured with the bank it's driven with (fact 10).
+    /// </summary>
+    private void Hold()
+    {
+        if (!holdBanks)
+        {
+            return;
+        }
+
+        // Each way in, by its tile, the way into the piece across its edge, and its level; the first where two clash.
+        var entered = new Dictionary<(Tile, Compass, int), int>();
+        for (int k = 0; k < _placed.Count; k++)
+        {
+            WorldConnector into = _placed[k].In;
+            if (into.Kind == ConnectorKind.Road)
+            {
+                entered.TryAdd((into.Tile, TrackGrid.Opposite(into.Facing), into.Level), k);
+            }
+        }
+
+        var holdIn = new bool[_placed.Count];
+        var holdOut = new bool[_placed.Count];
+        for (int k = 0; k < _placed.Count; k++)
+        {
+            WorldConnector o = _placed[k].Out;
+            if (o.Kind == ConnectorKind.Road
+                && entered.TryGetValue((o.Beyond, o.Facing, o.Level), out int m)
+                && m != k
+                && _placed[k].CarriesBankInto(_placed[m]))
+            {
+                holdOut[k] = true;
+                holdIn[m] = true;
+            }
+        }
+
+        for (int k = 0; k < _placed.Count; k++)
+        {
+            if (holdIn[k] || holdOut[k])
+            {
+                _placed[k] = _placed[k].With(holdsBankIn: holdIn[k], holdsBankOut: holdOut[k]);
+            }
         }
     }
 

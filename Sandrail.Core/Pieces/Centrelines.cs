@@ -77,9 +77,16 @@ public sealed class PitchCentreline : ICentreline
 /// inside of the turn, easing in and out so both ends are flat and meet flat road.
 /// </summary>
 /// <remarks>
+/// <para>
 /// The bank pivots on an edge, not the middle: without that, a 30° bank on a 10 m road sinks its inner
 /// edge 2.5 m into the ground. <c>bankPivotM</c> is how far that edge is from the middle, usually half
 /// the road's width.
+/// </para>
+/// <para>
+/// <b>An end can hold its bank</b> (BANKS-PLAN): where it meets another banked turn going the same way, it stays
+/// banked to its end instead of easing to flat, and the two meet edge to edge, since both pivot on their inside edge
+/// from the same level frame. An end that doesn't hold eases exactly as before.
+/// </para>
 /// </remarks>
 public sealed class TurnCentreline : ICentreline
 {
@@ -89,8 +96,12 @@ public sealed class TurnCentreline : ICentreline
     private readonly float _bank;
     private readonly float _pivot;
     private readonly float _ease;
+    private readonly bool _holdIn;
+    private readonly bool _holdOut;
 
-    public TurnCentreline(Frame start, float angleDeg, float radius, float bankDeg = 0.0f, float bankPivotM = 0.0f, float bankEase = 0.25f)
+    /// <param name="holdIn">Its bank full from its start, not eased in from flat.</param>
+    /// <param name="holdOut">Its bank full to its end, not eased out to flat.</param>
+    public TurnCentreline(Frame start, float angleDeg, float radius, float bankDeg = 0.0f, float bankPivotM = 0.0f, float bankEase = 0.25f, bool holdIn = false, bool holdOut = false)
     {
         _start = start;
         _radius = radius;
@@ -98,6 +109,8 @@ public sealed class TurnCentreline : ICentreline
         _bank = bankDeg * (MathF.PI / 180.0f);
         _pivot = bankPivotM;
         _ease = bankEase;
+        _holdIn = holdIn;
+        _holdOut = holdOut;
         Length = radius * MathF.Abs(angleDeg) * (MathF.PI / 180.0f);
         TurnDeg = MathF.Abs(angleDeg);
     }
@@ -126,15 +139,19 @@ public sealed class TurnCentreline : ICentreline
         return Frame.Of(position, forward, up);
     }
 
-    /// <summary>0 at both ends, 1 through the middle, with smoothstep ramps over the ease fraction.</summary>
+    /// <summary>
+    /// 0 at both ends, 1 through the middle, with smoothstep ramps over the ease fraction; 1 to an end that holds its
+    /// bank. With neither end held it's the same sum as it always was, to the bit.
+    /// </summary>
     private float BankShare(float t)
     {
-        if (_ease <= 0.0f)
+        if (_ease <= 0.0f || (_holdIn && _holdOut))
         {
             return 1.0f;
         }
 
-        float x = Math.Clamp(MathF.Min(t, 1.0f - t) / _ease, 0.0f, 1.0f);
+        float fromEnd = _holdIn ? 1.0f - t : _holdOut ? t : MathF.Min(t, 1.0f - t);
+        float x = Math.Clamp(fromEnd / _ease, 0.0f, 1.0f);
         return x * x * (3.0f - (2.0f * x));
     }
 }

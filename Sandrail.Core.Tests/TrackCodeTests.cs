@@ -128,8 +128,12 @@ public class TrackCodeTests
     {
         var pinned = new Dictionary<int, string>
         {
-            // As M3 passed, 2026-11-24.
-            [1] = "1:0ee16529 2:4a09abdd 3:2d5bd980 4:c834727f 5:0070ecd8 6:1280f63f 7:08cb7713 8:605be908 9:f8c18769 10:6f10bf9e",
+            // As M3 passed, 2026-11-24: 1:0ee16529 2:4a09abdd 3:2d5bd980 4:c834727f 5:0070ecd8 6:1280f63f 7:08cb7713
+            // 8:605be908 9:f8c18769 10:6f10bf9e. Re-pinned 2026-11-29, the generator's files unchanged over 1000 seeds,
+            // when banks began to be held through a joint on every track (BANKS-PLAN, fact 9 and decision 3): nine of
+            // these are driven with a bank held where two banked corners meet, which the fingerprint reads, so their
+            // ghosts and sheets are orphaned, at his word. Seed 9 has no such joint.
+            [1] = "1:463f625b 2:2aeb9450 3:b67c20b9 4:d68ba10b 5:bd4fad82 6:c9a3f588 7:de5fda41 8:d6b9cef6 9:f8c18769 10:53091aec",
         };
 
         string now = string.Join(" ", Enumerable.Range(1, 10).Select(s =>
@@ -160,5 +164,6 @@ public class TrackCodeTests
         Assert.Equal(VersionOneSeedFive, shipped);
     }
 
-    private const string VersionOneSeedFive = "0070ecd8";
+    /// <summary>0070ecd8 until 2026-11-29, when its one joint between banked corners began to hold its bank (BANKS-PLAN).</summary>
+    private const string VersionOneSeedFive = "bd4fad82";
 }

@@ -170,8 +170,10 @@ public static class TrackGenerator
             every = MathF.Min(every, length / 5.0f);
         }
 
+        // Its stunts are chosen on the road with every joint flat, as before banks were held through them (BANKS-PLAN
+        // fact 8), so a seed makes the same placements; the track it hands back is laid and bedded as every track is.
         (List<Placement> stunted, StuntStats stunts) = StuntPlanner.Choose(
-            GenStage.Seed(seed, GenStage.Stunts), settings.Stunts, banked, catalogue, pieces => Build(pieces).Lay(catalogue));
+            GenStage.Seed(seed, GenStage.Stunts), settings.Stunts, banked, catalogue, pieces => Build(pieces).Lay(catalogue, holdBanks: false));
         (List<Placement> gated, int checkpoints) = StuntPlanner.Checkpoints(stunted, every, catalogue);
         Track track = Build(gated);
 

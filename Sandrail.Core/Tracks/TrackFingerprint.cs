@@ -7,8 +7,9 @@ namespace Sandrail.Core.Tracks;
 
 /// <summary>
 /// Eight hex digits naming exactly what's driven on a track (M4-PLAN fact 4), as the car's fingerprint
-/// names its numbers: the placements, the pieces' shapes, and on generated ground the ground's heights and
-/// the rocks. A ghost names its track by this, so it's never played on a track that has moved under it.
+/// names its numbers: the placements, the pieces' shapes, the banks held through joints (BANKS-PLAN), and on
+/// generated ground the ground's heights and the rocks. A ghost names its track by this, so it's never played on
+/// a track that has moved under it.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -42,6 +43,18 @@ public static class TrackFingerprint
         foreach (string id in track.Pieces.Select(p => p.Piece).Distinct().Order(StringComparer.Ordinal))
         {
             hash = Text(hash, catalogue.Find(id) is PieceDef def ? JsonSerializer.Serialize(def with { Name = string.Empty }, PieceOptions) : id);
+        }
+
+        // Banks held through a joint (BANKS-PLAN fact 6): worked out when it's laid, so in neither the file nor the
+        // pieces, but driven. Folded in only where there are any, so a track without is hashed as it always was.
+        IReadOnlyList<(int Piece, bool In, bool Out)> held = track.HeldBanks(catalogue);
+        if (held.Count > 0)
+        {
+            hash = Hash64.Mix(hash ^ 0x62616E6B73UL);
+            foreach ((int piece, bool holdsIn, bool holdsOut) in held)
+            {
+                hash = Hash64.Mix(hash ^ (((ulong)piece << 2) | (holdsIn ? 1UL : 0UL) | (holdsOut ? 2UL : 0UL)));
+            }
         }
 
         if (ground is not null)

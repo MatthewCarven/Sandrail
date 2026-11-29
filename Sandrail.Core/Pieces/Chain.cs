@@ -23,8 +23,8 @@ public sealed class Chain(Frame start)
 
     public Chain Pitch(float angleDeg, float radius) => Add(new PitchCentreline(Settle(End), angleDeg, radius));
 
-    public Chain Turn(float angleDeg, float radius, float bankDeg = 0.0f, float bankPivotM = 0.0f, float bankEase = 0.25f) =>
-        Add(new TurnCentreline(Settle(End), angleDeg, radius, bankDeg, bankPivotM, bankEase));
+    public Chain Turn(float angleDeg, float radius, float bankDeg = 0.0f, float bankPivotM = 0.0f, float bankEase = 0.25f, bool holdIn = false, bool holdOut = false) =>
+        Add(new TurnCentreline(Settle(End), angleDeg, radius, bankDeg, bankPivotM, bankEase, holdIn, holdOut));
 
     /// <summary>A turn with gradual ends, standing in for an arc of <paramref name="radius"/> (<see cref="TransitionTurnCentreline"/>).</summary>
     public Chain TransitionTurn(float angleDeg, float radius, float transition, float bankDeg = 0.0f, float bankPivotM = 0.0f) =>
