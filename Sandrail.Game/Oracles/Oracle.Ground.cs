@@ -135,6 +135,7 @@ public partial class Oracle
         DriveCommand cmd = _autodriver.Drive(
             Car.GlobalPosition.ToCore(), forward.ToCore(), up.ToCore(), Car.LinearVelocity.ToCore(), -Car.AngularVelocity.Dot(up));
         Car.Driver = new DriverInput { Throttle = cmd.Throttle, Brake = cmd.Brake, Steer = cmd.Steer };
+        TraceTick(_autodriver, line, cmd);
 
         int index = _autodriver.Index;
         LapEvent crossing = _lapTimer!.Update(Car.GlobalPosition.ToCore(), Time);

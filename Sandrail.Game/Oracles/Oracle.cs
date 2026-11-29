@@ -681,6 +681,7 @@ public partial class Oracle : Node
     {
         _done = true;
         Car.Driver = default;
+        WriteTrace();
         GD.Print($"oracle {Kind}: {line}  [{Car.Spec.Id} {Car.Spec.Fingerprint()}]");
         GetTree().Quit();
     }

@@ -345,6 +345,7 @@ public partial class Main
             When = System.DateTimeOffset.Now,
             CarName = _tuning is not null ? CarName : null,
             Caution = Profiling ? _profileCaution : null,
+            Autodriver = _autoThisRun ? Sandrail.Core.Driving.Autodriver.Version : null,
         }, _car.Spec);
         GD.Print($"The run as a ghost: {_lastGhost.Snapshots.Count} snapshots over {_lastGhost.Duration:F2} s, {_lastGhost.Save().Length / 1024.0:F1} KB as a file");
         GhostFiled(_lastGhost);

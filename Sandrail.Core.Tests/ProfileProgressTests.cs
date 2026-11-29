@@ -1,4 +1,5 @@
 using System.Globalization;
+using Sandrail.Core.Driving;
 using Sandrail.Core.Profiles;
 
 namespace Sandrail.Core.Tests;
@@ -11,7 +12,7 @@ public class ProfileProgressTests
     private static readonly string Header = CarSheet.Line(CarSheet.Header(Shape));
 
     /// <summary>A sheet row as the game writes it: a car, the driver, the caution, and a run clean or not.</summary>
-    private static string Row(string car, float? caution, bool clean, string driver = "auto", DateTime? when = null)
+    private static string Row(string car, float? caution, bool clean, string driver = "auto", DateTime? when = null, int? autodriver = Autodriver.Version)
     {
         var meter = new RunMeter(2, 120);
         for (int i = 0; i < 240; i++)
@@ -21,7 +22,10 @@ public class ProfileProgressTests
 
         RunSummary run = meter.Summary(clean, clean ? [2.0] : []);
         Assert.Equal(clean, run.Clean);
-        var row = new SheetRow(when ?? new DateTime(2026, 11, 27, 9, 0, 0), "Track", "0.0.1+abcdef0", driver, car, car, caution, "the stock car", run);
+        var row = new SheetRow(when ?? new DateTime(2026, 11, 27, 9, 0, 0), "Track", "0.0.1+abcdef0", driver, car, car, caution, "the stock car", run)
+        {
+            Autodriver = driver == "auto" ? autodriver : null,
+        };
         return CarSheet.Line(CarSheet.Cells(Shape, row));
     }
 
@@ -151,5 +155,35 @@ public class ProfileProgressTests
         var states = new Dictionary<string, SweepState>();
         ProfileProgress.Read(["when,car,time s", "2026-11-27,aaaa0001,56.7"], states);
         Assert.Empty(states);
+    }
+
+    [Fact]
+    public void OnlyThisAutodriversRowsCount()
+    {
+        // His pick, 2026-11-29: an earlier autodriver's sweep never stands in for one by this, which brakes later.
+        var states = new Dictionary<string, SweepState>();
+        ProfileProgress.Read([Header, Row("aaaa0001", 0.50f, true, autodriver: 1), Row("aaaa0002", 0.50f, true)], states);
+        Assert.False(states.ContainsKey("aaaa0001"));
+        Assert.Equal(0.50f, states["aaaa0002"].LastClean);
+    }
+
+    [Fact]
+    public void ASheetFromBeforeTheAutodriverWasStampedIsAnEarlierAutodriversAndDoesntCount()
+    {
+        // Version 1's sheets have no autodriver column at all.
+        string[] header = CarSheet.Fields(Header).Where(c => c != "autodriver").ToArray();
+        int at = CarSheet.Fields(Header).ToList().IndexOf("autodriver");
+        string row = CarSheet.Line(CarSheet.Fields(Row("aaaa0001", 0.50f, true)).Where((_, i) => i != at).ToArray());
+        var states = new Dictionary<string, SweepState>();
+        ProfileProgress.Read([CarSheet.Line(header), row], states);
+        Assert.Empty(states);
+    }
+
+    [Fact]
+    public void HisOwnRowsLeaveTheAutodriverBlank()
+    {
+        int at = CarSheet.Fields(Header).ToList().IndexOf("autodriver");
+        Assert.Equal(Autodriver.Version.ToString(CultureInfo.InvariantCulture), CarSheet.Fields(Row("aaaa0001", 0.5f, true))[at]);
+        Assert.Equal(string.Empty, CarSheet.Fields(Row("aaaa0001", null, true, driver: "you"))[at]);
     }
 }

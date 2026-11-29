@@ -266,7 +266,9 @@ public sealed class RacingLine
 
     /// <summary>
     /// The fastest each sample can be taken at, by the banked-curve formula at <paramref name="caution"/>
-    /// of the car's grip, then slowed on the approach to every corner so the car can brake for it.
+    /// of the car's grip, then slowed on the approach to every corner so the car can brake for it, at 0.9 of the same
+    /// grip. The generator's plan (<c>StuntPlanner</c>, through <see cref="SpeedEstimate"/>), which chose every seed's
+    /// stunts, so it stays as it is; the autodriver drives <see cref="DrivingProfile"/> since 2026-11-29.
     /// </summary>
     /// <remarks>
     /// <b>A wing's downforce counts</b> (M1d): it presses the tyres onto the road by
@@ -283,39 +285,8 @@ public sealed class RacingLine
     {
         const float G = WheelModel.Gravity;
         float mu = spec.Grip * caution;
-        float top = WheelModel.TopSpeedEstimate(spec, Surfaces.Road);
         float pressPerMass = WheelModel.DownforcePerMps2(spec) / spec.MassKg;
-        var speeds = new float[Count];
-
-        for (int i = 0; i < Count; i++)
-        {
-            float bend = MathF.Abs(_curvature[i]);
-            if (bend < 1e-4f)
-            {
-                speeds[i] = top;
-                continue;
-            }
-
-            // Written so that with no wing it's the old formula to the last bit, and the lap oracle's
-            // figures for a wingless car don't move.
-            float bank = _bankDeg[i] * (MathF.PI / 180.0f);
-            float tan = MathF.Tan(bank);
-            float m = mu * _grip[i];
-            float below = MathF.Max(1.0f - (m * tan), 0.05f) - (m * pressPerMass / (MathF.Cos(bank) * bend));
-            speeds[i] = below > 0.0f ? MathF.Min(MathF.Sqrt(G / bend * (tan + m) / below), top) : top;
-        }
-
-        // A stunt's speed is its hint, not what its shape says: a loop's heading turns over at the top,
-        // which reads as a hairpin, and a launch ramp is straight, which reads as flat out.
-        for (int i = 0; i < Count; i++)
-        {
-            if (!float.IsNaN(_hint[i]))
-            {
-                speeds[i] = MathF.Min(_hint[i], top);
-            }
-
-            speeds[i] = MathF.Min(speeds[i], _cap[i]);
-        }
+        float[] speeds = CornerSpeeds(spec, caution, out _);
 
         int passes = Closed ? 2 : 1;
         for (int pass = 0; pass < passes; pass++)
@@ -338,6 +309,139 @@ public sealed class RacingLine
                 float braking = (G + (pressPerMass * after)) * (mu * _grip[i]) * 0.9f;
                 speeds[i] = MathF.Min(speeds[i], MathF.Sqrt(after + (2.0f * braking * ds)));
             }
+        }
+
+        return speeds;
+    }
+
+    /// <summary>The share of the car's stopping power the autodriver's plan brakes with, on a straight (2026-11-29).</summary>
+    public const float BrakingShare = 0.9f;
+
+    /// <summary>
+    /// The autodriver's plan (2026-11-29, his ask: <i>"all the time you spend accelerating should be somewhat accounted for on
+    /// the brakeing"</i>): <see cref="SpeedProfile"/>'s corners and stunts, braked for from what the car can really stop with.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Corners are <see cref="SpeedProfile"/>'s to the last bit</b>, at <paramref name="caution"/> of the grip; only the
+    /// braking for them differs. That plan brakes at <c>0.9 × caution</c> of the tyres' grip whatever the car, 0.79 g at
+    /// 80% for a stock car that stops at 1.03 g, and leaves out the air and the hills.
+    /// </para>
+    /// <para>
+    /// <b>The stopping power</b> is the weaker of the brakes and the tyres (the grip on the car's weight, and on the wing's
+    /// downforce at the speed being braked to), <see cref="BrakingShare"/> of it on a straight, whatever the caution.
+    /// <b>It's handed over to turning</b> in proportion: where the line already uses a share of the corner's grip (its
+    /// speed squared over the corner's limit squared, at the caution), that share less of the braking is left. The racing
+    /// line turns in early, over 50 m into a corner, so this brakes hard while the wheels are straight and gently as they
+    /// turn. Handed over on the friction circle instead, which leaves more braking for a turn just begun, it braked harder
+    /// into the turn-in, and the car ran wide at full lock as the front tyres, which take 60% of the brakes, ran out
+    /// (2026-11-29: the shakedown's 30 m left-hander, 6.5 m wide at 70%).
+    /// </para>
+    /// <para>
+    /// <b>Drag adds to it</b>, the body's and the wing's at the speed being braked to, and <b>the road's slope</b> adds going
+    /// up and takes away going down, which the old plan didn't see (a 9.5° descent into a 30 m corner put the car off the
+    /// road, 2026-11-26). Never less than 0.5 m/s², for a steep descent.
+    /// </para>
+    /// <para>
+    /// The generator keeps <see cref="SpeedProfile"/>: its stunts were chosen with it, and seeds are pinned to them.
+    /// </para>
+    /// </remarks>
+    public float[] DrivingProfile(CarSpec spec, float caution)
+    {
+        const float G = WheelModel.Gravity;
+        float pressPerMass = WheelModel.DownforcePerMps2(spec) / spec.MassKg;
+        float dragPerMass = (spec.DragNPerMps2 + WheelModel.WingDragPerMps2(spec)) / spec.MassKg;
+        float brakesPerMass = spec.BrakeForceN / spec.MassKg;
+        float[] speeds = CornerSpeeds(spec, caution, out float[] limit2);
+
+        int passes = Closed ? 2 : 1;
+        for (int pass = 0; pass < passes; pass++)
+        {
+            for (int i = Count - 1; i >= 0; i--)
+            {
+                int next = i + 1;
+                if (next == Count)
+                {
+                    if (!Closed)
+                    {
+                        continue;
+                    }
+
+                    next = 0;
+                }
+
+                float ds = Span(i, next);
+                float after = speeds[next] * speeds[next];
+                float tyres = spec.Grip * _grip[i] * (G + (pressPerMass * after));
+                float turning = MathF.Min(after / limit2[i], 1.0f);
+                float stop = MathF.Min(tyres, brakesPerMass) * BrakingShare * (1.0f - turning);
+                float decel = MathF.Max(stop + (dragPerMass * after) + (G * _forward[i].Y), 0.5f);
+                speeds[i] = MathF.Min(speeds[i], MathF.Sqrt(after + (2.0f * decel * ds)));
+            }
+        }
+
+        return speeds;
+    }
+
+    /// <summary>
+    /// Each sample's speed by its bend alone, capped at the car's top speed, then held to a stunt's hint and a crest's cap:
+    /// what both plans brake for. <paramref name="limit2"/> is the bend's own limit squared before any cap, infinity on a
+    /// straight, where the downforce outgrows the bend, and on a stunt, whose speed is its hint's.
+    /// </summary>
+    /// <remarks>
+    /// <b>A wing's downforce counts</b> (M1d): it presses the tyres onto the road by
+    /// <c>k·v²</c>, so the grip grows with speed and the formula becomes
+    /// <c>v² = g(tan θ + μ) / (κ(1 − μ tan θ) − μk / (m cos θ))</c>, κ the curvature. Where the
+    /// downforce outgrows the corner's need, the bottom goes to zero and the corner is flat out. It's
+    /// counted as if shared by all four tyres; a rear wing loads the rear ones, which the caution covers.
+    /// </remarks>
+    private float[] CornerSpeeds(CarSpec spec, float caution, out float[] limit2)
+    {
+        const float G = WheelModel.Gravity;
+        float mu = spec.Grip * caution;
+        float top = WheelModel.TopSpeedEstimate(spec, Surfaces.Road);
+        float pressPerMass = WheelModel.DownforcePerMps2(spec) / spec.MassKg;
+        var speeds = new float[Count];
+        limit2 = new float[Count];
+
+        for (int i = 0; i < Count; i++)
+        {
+            float bend = MathF.Abs(_curvature[i]);
+            limit2[i] = float.PositiveInfinity;
+            if (bend < 1e-4f)
+            {
+                speeds[i] = top;
+                continue;
+            }
+
+            // Written so that with no wing it's the old formula to the last bit, and the lap oracle's
+            // figures for a wingless car don't move.
+            float bank = _bankDeg[i] * (MathF.PI / 180.0f);
+            float tan = MathF.Tan(bank);
+            float m = mu * _grip[i];
+            float below = MathF.Max(1.0f - (m * tan), 0.05f) - (m * pressPerMass / (MathF.Cos(bank) * bend));
+            if (below > 0.0f)
+            {
+                limit2[i] = G / bend * (tan + m) / below;
+                speeds[i] = MathF.Min(MathF.Sqrt(limit2[i]), top);
+            }
+            else
+            {
+                speeds[i] = top;
+            }
+        }
+
+        // A stunt's speed is its hint, not what its shape says: a loop's heading turns over at the top,
+        // which reads as a hairpin, and a launch ramp is straight, which reads as flat out.
+        for (int i = 0; i < Count; i++)
+        {
+            if (!float.IsNaN(_hint[i]))
+            {
+                speeds[i] = MathF.Min(_hint[i], top);
+                limit2[i] = float.PositiveInfinity;
+            }
+
+            speeds[i] = MathF.Min(speeds[i], _cap[i]);
         }
 
         return speeds;

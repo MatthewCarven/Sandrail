@@ -2,6 +2,123 @@
 
 Newest first. What happened and why; findings worth keeping.
 
+## 2026-11-29 — The autodriver brakes later, and is warier of slip
+
+His ask: *"The autodriver is about as pessimistic as it needs to be for corners but not as optimistic as it could be about
+top speed, like all the time you spend accelerating should be somewhat accounted for on the brakeing"*, and, mid-task,
+*"At the same time maybe make it a little more cautious about slip when it occurs"*.
+
+**Measured first.** The `lap` and `track` oracles take `--trace=<path.csv>` now: a row a tick of the plan, the target, the
+pedals asked and eased, the acceleration, the slide and the line's bend (`Oracle.Trace.cs`; nothing they print changes).
+- **It isn't fooled by top speed.** On every straight it's still accelerating when it meets its braking curve: into
+  station 6's corner 1 it reaches about 103 km/h where the plan would allow 111. The time spent accelerating was already
+  counted.
+- **What wasted time was the braking.** The plan braked at `0.9 × caution` of the tyres' grip, 0.79 g at 80%, for a stock
+  car the `brake` oracle stops at 1.03 g. It left out drag (0.15 g at 100 km/h) and slopes. And the driver held the slowest
+  plan point in the next 0.4 s with a proportional pedal, so it started braking about 12 m early at 100 km/h and rode the
+  zone with the pedal at 0.3-0.56, 10 km/h under its own plan.
+- **But that timidity was part of why corners felt right.** The racing line turns in early (corner 1 from 40 m to 95 m), so
+  most braking is done turning in. Every way of braking later gained 0.2-0.5 s a lap at 70% and then crashed somewhere at
+  70-80%. Full pedal while turning in uses up the front tyres, which take 60% of the brakes, and the car runs wide at full
+  lock: the shakedown's 30 m left-hander, 6.5 m wide at 70%.
+- **Slip.** On seed 6 at 70% the stock car spins on full throttle in a long flat 128 m corner at 99 km/h: 110 kW at that
+  speed asks about 3990 N of rear tyres that hold about 3500. The slide grew from 4° to 18° in 0.6 s, and the guard only
+  began at 8°. Seed 1's slide at 70% is different: an S-bend bank changeover with neither pedal on, which no slip guard helps.
+
+**Asked**, he chose as recommended: brake later; ease off sooner on slip; stamp the autodriver in the sheets.
+
+**Built:**
+- **`RacingLine.DrivingProfile`, the autodriver's plan.** Corners and stunts are `SpeedProfile`'s to the bit, through a
+  shared `CornerSpeeds`. The braking pass uses `BrakingShare` (0.9) of the weaker of the brakes and the tyres (with the
+  wing's downforce), whatever the caution. It is **handed over to turning in proportion**: where the line already uses a
+  share `u` of the corner's grip (speed² over the corner's limit² at the caution), `1 − u` of the braking is left. Drag and
+  the slope are added, floored at 0.5 m/s². `SpeedProfile` is untouched; the generator's `StuntPlanner` keeps it, and seeds
+  1-10 still pass their pins.
+- **`Autodriver`**:
+  - It previews 0.15 s ahead (the pedals' change-over) instead of 0.4.
+  - Where the plan brakes and the car is up to it, it asks for the brake pedal that gives the plan's deceleration just
+    ahead, less what the air does, plus its error from the plan where the car is.
+  - **Slip guards**: the throttle guard starts at 6° (was 8°), the brakes at 4° (was 6°), each over 12°, so they still cut
+    fully at 18° and 16° as before. Once the throttle guard has cut, the throttle comes back over 0.5 s instead of at once.
+- **`Autodriver.Version` = 2.**
+  - Profile rows get an `autodriver` column after `version`, blank for his own runs.
+  - Profile unprofiled cars counts only this autodriver's rows; a sheet without the column is version 1.
+  - Profile ghosts carry it in their header, and a clean run replaces an earlier autodriver's ghost however fast that was.
+  - The drawn racing line is coloured from the new plan.
+
+**What the shapes and the driver taught** (stock car, all measured):
+- **Friction-circle hand-off** (`√(1 − u²)`):
+  - braking with caution × the stopping power: cleaner (seed 3 clean at 80%), no faster;
+  - with 90% of it: faster at 70%, then the shakedown crashes at 70%.
+- **In between** (`1 − u²`): station 6 back to 24.51 s at 80% and faster at 70%, but the shakedown crashes at 80%, so its
+  clean limit drops to 70%.
+- **Linear** is the only shape clean on the shakedown past 80%.
+- **Slip guards from 6°/4° over 10°** (fully cut at 16°): seed 4 spun at 70%, and Seed 5 left the road at 80%. At 17° of
+  slide the old guard still left a tenth of the throttle, which steadied the rear; lifting off completely mid-slide tips a
+  rear-drive car further round. Over 12° keeps that tenth, and both come back. The half-second memory made no difference
+  either way, so it stays, as he asked.
+- **The driver's error, first measured from its target**, which is the plan a preview ahead: on a braking curve that
+  always read too fast, so it braked about half a pedal harder than the plan, fell under it, let off and braked again. That
+  first build was slower at a fixed caution (80%: station 6 24.78, the shakedown 57.00), but clean higher on two tracks
+  (the shakedown to 90%, 56.01; seed 3 to 85%, 57.35), and seed 10 fell from 70% to 60%. Measured from the plan where the
+  car is, the brake builds smoothly to about 0.4 through corner 1 with no throttle overlap, riding its plan within 1 km/h.
+  Shown both, **he chose this one**: *"The fixed one"*.
+
+**The oracles**: 15 of the 18 are byte for byte as before. `lap`, `track` and `ghost` moved; `ghost` records `track`'s
+drive, so it must, and its misses are as small as ever (straights 17.0 mm, corners 4.1 mm, the loop 10.5 mm).
+
+| Stock car | 70% | 80% | 90% |
+|---|---|---|---|
+| `lap`, flying, before | 25.61 | 24.51 | 26.64, 2 spins, 3.5 s off |
+| `lap`, flying, now | 25.51 | 24.52 | 25.88, spins, 2.9 s off |
+| `track`, the shakedown, before | 58.49 | 56.76, slide 22° | 1:13.86, 8.5 s off |
+| `track`, the shakedown, now | 58.64 | 56.74, slide 10° | didn't finish, 11.4 s off |
+
+Station 6's corner speeds, driven against planned, are the same within 1 km/h.
+
+**A profile's best clean run** is what he compares cars by. Swept as the profile sweeps (from 60% by 5% until a run isn't
+clean, with the `track` oracle) for the stock car and two cars from a scratch copy of his garage:
+
+| Car, track | Before | Now |
+|---|---|---|
+| stock, shakedown | 56.76 at 80% | **55.98 at 85%** |
+| stock, crossover | 2:04.59 at 80% | **1:59.51 at 95%** |
+| stock, Seed 5 | 1:22.30 at 80% | **1:22.05 at 80%** |
+| stock, seed 3 | 58.80 at 75% | **57.83 at 80%** |
+| stock, seed 10 | **3:22.41 at 70%** | 3:26.19 at 65% |
+| `random-132064`, crossover | 1:47.67 at 65% | **1:39.97 at 85%** |
+| `random-132064`, Seed 5 | 1:14.79 at 65% | **1:13.42 at 70%** |
+| `matthew-2026-11-24`, Seed 5 | 1:24.48 at 60% | 1:24.52 at 60% |
+
+Neither garage car is clean from 60% on the shakedown, seed 3 or seed 10, before or after. **Seed 10 is the one loss**, and
+he knew it when he chose: at 70% the car brakes at half pedal through a bend where the bank drops from 7° to flat and rises
+to 20°, with three wheels down, and slides with neither pedal on. The old plan's gentle braking got through. A real profile
+through the game on scratch folders (`--profile=this`, the stock car on the shakedown) wrote `autodriver` 2 in every row and
+in its ghost, and is clean to 85%, best 55.96 s (yesterday's profile: 80%, 56.73), each caution at or under its old time.
+
+Seeds 1-10, the stock car, with the `track` oracle:
+
+| | 70% clean | 80% clean | finished at 80% |
+|---|---|---|---|
+| before | 5 (3, 5, 7, 8, 10) | 1 (5) | 5 |
+| now | 7 (1, 2, 3, 5, 6, 7, 8) | 4 (2, 3, 5, 7) | 10 |
+
+Seed 10 at 70% doesn't finish now: after the slide it sticks at its loop.
+
+**Checked**: 446 tests pass (9 new in `DrivingPlanTests`: corners unchanged, harder on the straight and gentler turning in, the
+weaker of brakes and tyres, slopes, never more than 0.9 of the tyres and the air, braking as hard as the plan, the
+throttle's half-second return, the guards' 6° to 18°; 3 in `ProfileProgressTests` for the stamp). The headless check is
+clean. The viewer's tests pass but one, which reads his real profiles folder, and that folder is empty; the test doesn't
+cope with no sheets at all.
+
+**Not done**:
+- **Bank changeovers**: braking through a bend whose bank drops to flat and rises again (seed 10) is where it's weakest now.
+  The plan can't see a road that twists; something that reads the roll rate is the lever.
+- **Generated tracks are still the autodriver's weak ground** at 80%: seeds 1, 4, 6, 8, 9 and 10 finish but not clean.
+
+**His sheets**: his profiles folder was empty when this landed (cleared at 16:58), so `profile.cmd` profiles every car with
+the new autodriver. Any profile ghosts left from before give way to its first clean run of each car.
+
 ## 2026-11-29 — Banks through a joint, built (BANKS-PLAN, B1 and B2)
 
 His *"Ok its a go on the plan"*. Two banked arc corners joined turning the same way now keep their bank where they meet,

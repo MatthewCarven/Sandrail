@@ -98,6 +98,7 @@ public partial class Oracle
         DriveCommand cmd = _courseDriver.Drive(
             Car.GlobalPosition.ToCore(), forward.ToCore(), up.ToCore(), Car.LinearVelocity.ToCore(), -Car.AngularVelocity.Dot(up), airborne);
         Car.Driver = new DriverInput { Throttle = cmd.Throttle, Brake = cmd.Brake, Steer = cmd.Steer };
+        TraceTick(_courseDriver, line, cmd);
 
         RaceTimer timer = _courseTimer!;
         if (timer.Armed && cmd.Throttle > 0.0f)

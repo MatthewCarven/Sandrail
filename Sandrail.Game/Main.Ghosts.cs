@@ -269,7 +269,8 @@ public partial class Main
 
     /// <summary>
     /// A profile run has ended (P4): its ghost kept as its car's when the run was clean and is the fastest clean run that
-    /// car has made on this track. A tie or an unclean run never replaces one. In words if it was kept, else null.
+    /// car has made on this track. A tie or an unclean run never replaces one, but any clean run replaces one an earlier
+    /// autodriver drove (2026-11-29: every figure moved when it began braking later). In words if it was kept, else null.
     /// </summary>
     private string? KeepProfileGhost(bool clean)
     {
@@ -281,7 +282,8 @@ public partial class Main
         }
 
         Ghost? old = _profileGhosts.FirstOrDefault(g => g.Header.Car == ghost.Header.Car);
-        if (old is not null && !(ghost.Header.Seconds < old.Header.Seconds))
+        bool oldDriver = old is not null && (old.Header.Autodriver ?? 1) != Sandrail.Core.Driving.Autodriver.Version;
+        if (old is not null && !oldDriver && !(ghost.Header.Seconds < old.Header.Seconds))
         {
             return null;
         }
@@ -306,7 +308,7 @@ public partial class Main
         _profileGhosts.Add(ghost);
         SortProfileGhosts();
         ProfileGhostsKept.Add(ghost.Header.Car);
-        GD.Print($"Kept as {ProfileName(ghost)}'s ghost on this track{(old is null ? string.Empty : $", {old.Header.Seconds - ghost.Header.Seconds:F2} s faster than the last")}: {path}");
+        GD.Print($"Kept as {ProfileName(ghost)}'s ghost on this track{(old is null ? string.Empty : oldDriver ? $", in place of autodriver {old.Header.Autodriver ?? 1}'s" : $", {old.Header.Seconds - ghost.Header.Seconds:F2} s faster than the last")}: {path}");
         return old is null ? "kept as its ghost" : "its best, kept as its ghost";
     }
 

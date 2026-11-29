@@ -141,7 +141,7 @@ slope it climbs from rest on each surface; the M3a entry), `jump`, `loop` and `b
 `pieces2` there too (the pieces added since the starter set, and the crossing driven under and over; kept apart so
 `pieces` never grows; the crossings entry),
 `lap`, the autodriver
-lapping station 6 (figures in the 2026-11-23 autodriver entry), and `track`, the autodriver driving the
+lapping station 6 (figures in the 2026-11-23 autodriver entry, and since it brakes later the 2026-11-29 one), and `track`, the autodriver driving the
 shakedown start to finish (or `--track=` or `--seed=` another): its time, splits, each jump and the
 loop, where it left the road, or exactly where it stopped (the M2d entry), and `bank`, from rest at the
 foot of a generated track's three tallest banks (`--seed=`, 1 unless told), full throttle at the road
@@ -177,7 +177,9 @@ gate, the clock starts on the throttle, R goes back to the last checkpoint (befo
 again), and holding R for a second or pressing Backspace starts again, clock and all;
 `--checkpoint=N` starts where R would put the car after checkpoint N, for a screenshot), `--station=N`,
 `--surface=road|dirt|grass|sand` (sand by default on the test ground), `--spec=<path>`,
-`--oracle=<name>`, `--panels=tuning,telemetry` (opens either at start),
+`--oracle=<name>`, `--trace=<path.csv>` (with the `lap` or `track` oracle, a row a tick of what the autodriver planned and
+did: the plan, its target, the pedals asked and eased, the acceleration, the slide; how its braking was measured,
+2026-11-29), `--panels=tuning,telemetry` (opens either at start),
 `--record` (starts a run at start), `--autodrive` (the autodriver from the start; with `--station=6`),
 `--caution=` (the autodriver's aggression, the share of grip it plans for, 0.5 to 1, 0.8 by default:
 for the game and the `lap` oracle alike; in the game - and + change it, and since 2026-11-25 a change stays put
@@ -230,8 +232,10 @@ in the headers), change numbers in a `-Spec` variant, run the oracles, and only 
   in the ticked groups within a spread of its own, on its slider's steps, `Tunable.OnStep`). `Pieces/` is
   the road: `Frame`, the centrelines (line, pitch, banked turn, a turn with gradual ends, a turn that climbs, loop), `Chain`, `Profile`, the `Sweep`
   mesher and the `TestGroundLayout`. `Driving/` is the autodriver: `RacingLine` (samples, curvature,
-  bank, each sample's surface grip, speed plan, and `MinimumCurvature`, the racing line inside the wheels' room) and `Autodriver`
-  (a front-axle Stanley tracker with yaw damping and slip guards); `LapTimer`, which times laps
+  bank, each sample's surface grip, two speed plans, `SpeedProfile`, the generator's, and `DrivingProfile`, the
+  autodriver's since 2026-11-29, braking from the car's real stopping power, and `MinimumCurvature`, the racing line inside
+  the wheels' room) and `Autodriver` (a front-axle Stanley tracker with yaw damping and slip guards, braking as hard as its
+  plan; its `Version`, 2, is in every profile row and profile ghost); `LapTimer`, which times laps
   line to line for the game and the lap oracle alike; and `StuckWatch`, the auto-respawn's rule.
   `Tracks/` is M2's grid: `TrackGrid` (32 × 32 tiles of 20 m, levels of 2.5 m, on the plain),
   `PieceDef` (a piece as data: tiles, way in, way out, road steps; refused if its road misses its way
@@ -255,9 +259,10 @@ in the headers), change numbers in a `-Spec` variant, run the oracles, and only 
   each raised until it sees its stretch of road over the ground). `Pads/` is `PadProfile`. `Profiles/` is the
   car profile's (PROFILE-PLAN, P1): `RunMeter` (a run tick by tick: time and slowest speed on each route piece, lap
   by lap, top speed, off road, slides, spins past 30°, respawns; clean or not) and `CarSheet` (a run as a CSV row
-  under a header from the track's route, the track's name in every row since 2026-11-25, one file per track, every
-  car's numbers in `cars.csv`), and `ProfileProgress` (2026-11-27: `ProfileSweep`, the sweep's cautions and when it ends,
-  and what a track's sheets say each car's sweep has come to, for Profile unprofiled cars).
+  under a header from the track's route, the track's name in every row since 2026-11-25, the autodriver's version since
+  2026-11-29, one file per track, every car's numbers in `cars.csv`), and `ProfileProgress` (2026-11-27: `ProfileSweep`,
+  the sweep's cautions and when it ends, and what a track's sheets say each car's sweep has come to, for Profile
+  unprofiled cars, counting only this autodriver's rows).
 - `Sandrail.Core.Tests/` — xunit.
 - `Sandrail.Bench/` — headless measurements, one arm per flag.
 - `Sandrail.Game/` — the Godot project. `project.godot` sets Jolt, 120 physics ticks a second and
@@ -376,6 +381,22 @@ hands the rest to a fresh game at a load past 38.3 million ticks, and a watchdog
 minutes with nothing moving; the next game is Profile unprofiled cars with `--since=` the chain's start. **Run it
 overnight with `profile.cmd`**, which keeps the game off the console too. Checked: restarts and freezes come out row
 for row as a straight run, the 18 oracles identical.
+**The autodriver brakes later, and is warier of slip** (2026-11-29, his asks: *"not as optimistic as it could be about top
+speed"*, and *"a little more cautious about slip when it occurs"*). Measured first, with the oracles' new `--trace=`: it
+was never fooled by top speed (it meets its braking curve at the speed it has built), but it braked at `0.9 × caution` of
+the tyres (0.79 g at 80% for a car that stops at 1.03 g), without the air or the hills, and 0.4 s early with the pedal at
+half. Now its plan, `RacingLine.DrivingProfile`, brakes with 0.9 of the weaker of the brakes and tyres, plus drag and the
+slope, **handed over to turning in proportion** (corners exactly as before; the generator keeps `SpeedProfile`), and it
+brakes as hard as its plan from 0.15 s ahead, its error measured from the plan where the car is; the slip guards start at
+6° and 4° (were 8° and 6°), still cut fully at 18° and 16°, and after a slide the throttle comes back over half a second.
+**Every braking-later shape tried was faster at 70% and crashed somewhere at 80%**, since the racing line brakes while
+turning in. This one is as fast as before at a fixed caution (80%: station 6 24.52, the shakedown 56.74) and **stays clean
+higher**, so a profile's best clean run is faster: the stock car on the shakedown clean to 85%, 55.98 (was 80%, 56.76), the
+crossover to 95%, 1:59.51 (80%, 2:04.59), Seed 5 1:22.05 (1:22.30); seeds 1-10 clean at 70% 7 (were 5), at 80% 4 (1).
+**Seed 10 is the one loss, his choice knowing it**: 70% → 65%, braking through a bend whose bank drops to flat and rises
+to 20°. Rows and profile ghosts carry `autodriver` 2; Profile unprofiled
+cars counts only its rows, and its first clean run replaces an older autodriver's profile ghost. His profiles folder was
+empty when it landed, so `profile.cmd` profiles every car again.
 **P5, his play with the profile, is next**, then his tuning.
 **More pieces** (2026-11-26, his ask, `docs/PIECES-PLAN.md`, its five decisions his): **crossings first**, since he
 "can never get the heights to work out correctly like i want to go under sometimes", which was never heights: a tile

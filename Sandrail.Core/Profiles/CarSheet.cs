@@ -38,7 +38,15 @@ public sealed record SheetShape(IReadOnlyList<string> Pieces, int Checkpoints, i
 /// <param name="Caution">The autodriver's caution; null for his runs.</param>
 /// <param name="Differences">The car against the stock car, in words (<see cref="CarSheet.Differences"/>).</param>
 /// <param name="Run">What the run came to.</param>
-public sealed record SheetRow(DateTime When, string Track, string Version, string Driver, string Car, string CarPrint, float? Caution, string Differences, RunSummary Run);
+public sealed record SheetRow(DateTime When, string Track, string Version, string Driver, string Car, string CarPrint, float? Caution, string Differences, RunSummary Run)
+{
+    /// <summary>
+    /// The autodriver's version for its runs (<see cref="Driving.Autodriver.Version"/>); null for his. Every row and
+    /// profile ghost carries it since 2026-11-29, his pick, so a sweep by an earlier autodriver never stands in for one by
+    /// this: every figure moved when it began braking later. A row written before has no such column and is version 1.
+    /// </summary>
+    public int? Autodriver { get; init; }
+}
 
 /// <summary>
 /// The profile sheet (PROFILE-PLAN, P1, decision 3): runs as rows of plain numbers and words in a CSV a spreadsheet
@@ -77,7 +85,7 @@ public static class CarSheet
     {
         var cells = new List<string>
         {
-            "when", "track", "version", "driver", "car", "car fingerprint", "caution", "clean", "differences from the stock car",
+            "when", "track", "version", "autodriver", "driver", "car", "car fingerprint", "caution", "clean", "differences from the stock car",
             "finished", "time s",
         };
         cells.AddRange(Enumerable.Range(1, shape.Checkpoints).Select(i => $"split {i} s"));
@@ -107,6 +115,7 @@ public static class CarSheet
             row.When.ToString(WhenFormat, Inv),
             row.Track,
             row.Version,
+            row.Autodriver is int a ? a.ToString(Inv) : string.Empty,
             row.Driver,
             row.Car,
             row.CarPrint,

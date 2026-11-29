@@ -66,6 +66,14 @@ public sealed record GhostHeader
     /// <summary>The autodriver's caution for a profile run (P4), 0.5 to 1; left out for any other run.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public float? Caution { get; init; }
+
+    /// <summary>
+    /// The autodriver's version for a run it drove (<see cref="Driving.Autodriver.Version"/>, 2026-11-29); left out for his,
+    /// and missing from every ghost written before, which were version 1. A profile ghost from an earlier autodriver gives
+    /// way to this one's first clean run, however fast it was.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Autodriver { get; init; }
 }
 
 /// <summary>

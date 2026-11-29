@@ -120,7 +120,7 @@ public class ProfileTests
         Assert.Equal(2, shape.Checkpoints);
         Assert.Equal(0, shape.Laps);
         Assert.StartsWith("01 ", shape.Pieces[0], StringComparison.Ordinal);
-        Assert.Equal(11 + 2 + 6 + (2 * track.Route.Count), header.Count);
+        Assert.Equal(12 + 2 + 6 + (2 * track.Route.Count), header.Count);
         Assert.Contains("split 2 s", header);
         Assert.DoesNotContain("best lap s", header);
         Assert.Equal($"{shape.Pieces[^1]} km/h", header[^1]);

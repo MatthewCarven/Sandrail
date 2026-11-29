@@ -26,9 +26,18 @@ public readonly record struct DriveCommand(float Throttle, float Brake, float St
 /// itself: a car pointing the wrong way is steered back.
 /// </para>
 /// <para>
-/// <b>Speed</b> is the line's profile, taken at the slowest point in the next fraction of a second so it
-/// starts braking before the car arrives, held with throttle and brake. <b>The slip guard</b> eases the
-/// throttle off as the tail steps out, which is the one thing a driver of this car has to learn.
+/// <b>Speed</b> is the line's plan (<see cref="RacingLine.DrivingProfile"/>), taken at the slowest point in the next
+/// <see cref="PreviewSeconds"/>, the time the pedals take to change over, and held with throttle and brake. <b>Where the
+/// plan brakes it brakes as hard as the plan does</b>, the deceleration the plan has just ahead turned into the brake
+/// pedal that gives it, with its error from the plan on top (2026-11-29). Before, it held the plan with the error alone, so it had to
+/// look 0.4 s ahead to brake in time, started braking about 12 m early at 100 km/h and rode the braking zone with the
+/// pedal at half, 10 km/h under its own plan.
+/// </para>
+/// <para>
+/// <b>The slip guards</b> ease the throttle off as the tail steps out, which is the one thing a driver of this car has to
+/// learn, and the brakes more gently. Since 2026-11-29, at his word (<i>"a little more cautious about slip when it
+/// occurs"</i>), they start sooner, and once the tail has stepped out the throttle comes back over
+/// <see cref="WarySeconds"/> rather than at once.
 /// </para>
 /// <para>
 /// <b>Its aggression is <see cref="Caution"/></b>, the share of grip the speed plan uses, and it can be
@@ -38,11 +47,43 @@ public readonly record struct DriveCommand(float Throttle, float Brake, float St
 /// </remarks>
 public sealed class Autodriver
 {
-    private const float PreviewSeconds = 0.4f;
+    /// <summary>The version of how it drives, in every profile row and profile ghost (2026-11-29): 2 since it brakes later.</summary>
+    /// <remarks>1 was the first, from 2026-11-23: rows and ghosts written before the stamp are version 1.</remarks>
+    public const int Version = 2;
+
+    /// <summary>
+    /// How far ahead it looks for the slowest the plan allows, seconds: the pedals' change-over, which at
+    /// <c>pedalRatePerS</c> 5 takes 0.2 s to go from one to the other. 0.4 s until 2026-11-29.
+    /// </summary>
+    private const float PreviewSeconds = 0.15f;
+
+    /// <summary>Over how far ahead of the preview it reads the plan's deceleration, metres.</summary>
+    private const float BrakeReadM = 4.0f;
+
+    /// <summary>Metres a second of error for full throttle or full brake.</summary>
+    private const float SpeedGain = 0.5f;
+
     private const float CrossTrackGain = 3.0f;
-    private const float SlipGuardStartDeg = 8.0f;
-    private const float BrakeGuardStartDeg = 6.0f;
-    private const float SlipGuardSpanDeg = 10.0f;
+
+    /// <summary>The slide where the throttle guard starts easing, degrees; 8 until 2026-11-29.</summary>
+    private const float SlipGuardStartDeg = 6.0f;
+
+    /// <summary>The slide where the brake guard starts easing, degrees; 6 until 2026-11-29.</summary>
+    private const float BrakeGuardStartDeg = 4.0f;
+
+    /// <summary>
+    /// Over how many degrees past its start a guard eases all the way, degrees; 10 until 2026-11-29. So the throttle is
+    /// still all gone by 18° of slide and the brakes at their least by 16°, as before. Over 10 from 6°, all gone by 16°,
+    /// it spun seed 4 at 70%: at 17° the old guard still left a tenth of the throttle, which steadies the rear, and a
+    /// rear-drive car lifted off completely mid-slide tips further round.
+    /// </summary>
+    private const float SlipGuardSpanDeg = 12.0f;
+
+    /// <summary>How long the throttle takes to come all the way back once the throttle guard has cut it, seconds.</summary>
+    private const float WarySeconds = 0.5f;
+
+    /// <summary>It drives once a physics tick: 120 a second of game time, at any time scale (<c>GameClock</c>).</summary>
+    private const float TicksPerSecond = 120.0f;
 
     /// <summary>Seconds: radians of steering for each radian a second of yaw rate off what the line asks.</summary>
     private const float YawDamping = 0.08f;
@@ -66,6 +107,9 @@ public sealed class Autodriver
     private float _caution;
     private int _index = -1;
     private int _frontIndex = -1;
+
+    /// <summary>How much of the throttle the slip guard is holding back, 0 to 1: the cut it last made, coming back at the rate <see cref="WarySeconds"/> sets.</summary>
+    private float _wary;
 
     /// <summary>The share of grip it plans for unless told otherwise.</summary>
     public const float DefaultCaution = 0.8f;
@@ -94,7 +138,7 @@ public sealed class Autodriver
         set
         {
             _caution = Math.Clamp(value, MinCaution, MaxCaution);
-            _speeds = _line.SpeedProfile(_spec, _caution);
+            _speeds = _line.DrivingProfile(_spec, _caution);
         }
     }
 
@@ -201,13 +245,41 @@ public sealed class Autodriver
         }
 
         TargetSpeed = target;
-        float throttle = Math.Clamp((target - forwardSpeed) * 0.5f, 0.0f, 1.0f);
-        float brake = Math.Clamp((forwardSpeed - target) * 0.5f, 0.0f, 1.0f);
+        float throttle = Math.Clamp((target - forwardSpeed) * SpeedGain, 0.0f, 1.0f);
+        float brake = Math.Clamp((forwardSpeed - target) * SpeedGain, 0.0f, 1.0f);
+
+        // Where the plan brakes, from where the preview ends: its deceleration there, less what the air does by itself,
+        // as the brake pedal that gives it, and on top the error from the plan where the car is. Measured from the target
+        // instead, which is the plan a preview ahead, it read too fast all the way down a braking curve and braked half a
+        // pedal harder than the plan, then let off and braked again (2026-11-29). Only once the car is up to the target, so
+        // a car still accelerating towards the plan keeps its throttle.
+        if (forwardSpeed > 2.0f && !AtTheEnd)
+        {
+            int to = _line.IndexAhead(last, BrakeReadM);
+            float span = _line.DistanceAt(to) - _line.DistanceAt(last);
+            if (span < 0.0f)
+            {
+                span += _line.Length;
+            }
+
+            float planned = span > 0.5f ? ((_speeds[last] * _speeds[last]) - (_speeds[to] * _speeds[to])) / (2.0f * span) : 0.0f;
+            float coast = (_spec.DragNPerMps2 + WheelModel.WingDragPerMps2(_spec)) * forwardSpeed * forwardSpeed / _spec.MassKg;
+            float perBrake = MathF.Min(_spec.BrakeForceN, _spec.Grip * _line.GripAt(_index) * _spec.MassKg * WheelModel.Gravity) / _spec.MassKg;
+            if (planned > coast && forwardSpeed > target)
+            {
+                throttle = 0.0f;
+                brake = Math.Clamp(((planned - coast) / perBrake) + ((forwardSpeed - _speeds[_index]) * SpeedGain), 0.0f, 1.0f);
+            }
+        }
 
         float slip = speed > 3.0f
             ? MathF.Abs(MathF.Atan2(Vector3.Dot(velocity, right), MathF.Abs(forwardSpeed))) * (180.0f / MathF.PI)
             : 0.0f;
-        throttle *= Math.Clamp(1.0f - ((slip - SlipGuardStartDeg) / SlipGuardSpanDeg), 0.0f, 1.0f);
+
+        // The throttle guard, wary for a moment after: the cut it makes now, or the last one easing off, whichever is more.
+        float cut = 1.0f - Math.Clamp(1.0f - ((slip - SlipGuardStartDeg) / SlipGuardSpanDeg), 0.0f, 1.0f);
+        _wary = MathF.Max(cut, _wary - (1.0f / (TicksPerSecond * WarySeconds)));
+        throttle *= 1.0f - _wary;
 
         // The same for the brakes, more gently: a tail stepping out under braking is the car turning in by
         // itself, and easing the brakes gives the rear its grip back. Never below a third, so it still stops.

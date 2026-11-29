@@ -611,7 +611,7 @@ public partial class Main : Node3D
         if (oracle is not null)
         {
             _oracle = true;
-            AddChild(new Oracle { Kind = oracle, Car = _car, Layout = _layout, Showroom = _showroom, Course = _track, Ground = _terrain, Caution = _caution, TrackPrint = _trackPrint });
+            AddChild(new Oracle { Kind = oracle, Car = _car, Layout = _layout, Showroom = _showroom, Course = _track, Ground = _terrain, Caution = _caution, TrackPrint = _trackPrint, TracePath = Flag(args, "--trace=") });
         }
 
         if (args.Contains("--record"))
@@ -1290,7 +1290,7 @@ public partial class Main : Node3D
 
         bool visible = _lineView?.Visible ?? true;
         _lineView?.QueueFree();
-        _lineView = RacingLineView.Build(line, line.SpeedProfile(spec, _caution), line.SpeedProfile(spec, Autodriver.DefaultCaution));
+        _lineView = RacingLineView.Build(line, line.DrivingProfile(spec, _caution), line.DrivingProfile(spec, Autodriver.DefaultCaution));
         _lineView.Visible = visible;
         AddChild(_lineView);
     }

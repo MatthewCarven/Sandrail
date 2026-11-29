@@ -483,7 +483,10 @@ public partial class Main
         SheetShape shape = SheetShape.Of(_track);
         string name = CarName;
         _stockSpec ??= Garage.Read(Garage.StockPath).Spec ?? new CarSpec();
-        var row = new SheetRow(DateTime.Now, _track.Track.Name, GameVersion, driver, name, CarPrint, caution, CarSheet.Differences(_car.Spec, _stockSpec), run);
+        var row = new SheetRow(DateTime.Now, _track.Track.Name, GameVersion, driver, name, CarPrint, caution, CarSheet.Differences(_car.Spec, _stockSpec), run)
+        {
+            Autodriver = caution is null ? null : Autodriver.Version,
+        };
         PendingRows.Add((_profilesFolder, CarSheet.FileName(_track.Track.Name, _trackPrint), CarSheet.Line(CarSheet.Header(shape)),
             CarSheet.Line(CarSheet.Cells(shape, row)), name, _car.Spec));
         FlushPendingRows();
