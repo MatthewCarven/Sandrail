@@ -220,8 +220,8 @@ Each one gets its own plan doc before it's built, the Overburden way, and ends i
 - **A menu overhaul, with submenus** (2026-11-29): *"We need a delete track button but dont worry about it for now at
   some point we will do a menu overhaul wish submenus"*. Nothing removes a saved track today; Load a track only lists
   them. The garage is a precedent to ask about when it's planned: for cars he chose a lock and Set inactive, the file
-  moved aside and never deleted (2026-11-25), over a plain delete. The Esc menu has nested once already (Profile's three
-  buttons, Change car and Random cars), so the overhaul would carry that through the rest of it.
+  moved aside and never deleted (2026-11-25), over a plain delete. The Esc menu already nests in places (Profile opens its
+  three buttons, Change car its garage, Random cars its dialog), so the overhaul would carry that through the rest of it.
 
 ## Decisions that are his
 
