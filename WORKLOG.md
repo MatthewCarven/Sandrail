@@ -33,6 +33,16 @@ corkscrew, and one on the grid stays put; a corner and the U-turn on a road up t
 the edge go the way asked. The headless check is clean; the editor on a copy of `test03` shows the edge. The eighteen
 oracles are identical.
 
+**Then, his *"I want this to happen but this happens, how do we get "both"?"*** (two screenshots: the piece in hand at the
+road's end at level 4, then the same piece dropped to (25, 11)). Read off the ground alone, the pointer looked straight
+past the piece in hand where it stood above the ground at the road's end. So moving over it freed the cursor, and the
+piece fell off the road's end, where before a click on it laid it. **Now the pointer takes the first thing drawn along
+its line of sight**, walked a metre at a time from the camera: the piece in hand, a road that's laid (each one's height
+over a tile measured as `Stacking.Span` does, kept until the track changes), or else the ground. So both count, and a
+right click on a raised road takes that road, not the ground behind it. Checked with the editor's own camera on a road
+climbing to level 6 on his seed: pointing at the piece in hand at the road's end, 15 m up, picks its tile; pointing at
+bare ground picks the ground's.
+
 ## 2026-11-30 — The corkscrew (PIECES-PLAN, P5)
 
 His *"Go on to the corkscrew"*. The plan's: *"a barrel roll: the road turns once round an axis above it, the car upside

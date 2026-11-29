@@ -931,65 +931,99 @@ public partial class EditorView : Node3D
     }
 
     /// <summary>
-    /// The tile the mouse points at. On a seed's ground, the tile under the ground the pointer is on, as drawn; on the
-    /// plain, where the pointer meets the plane of the cursor's level, where a raised piece in hand is drawn. Past the
-    /// grid's edge, the nearest tile on it, so the piece runs along the edge after the pointer.
+    /// The tile the mouse points at: the first thing drawn along the pointer's line of sight, walked a metre at a time from
+    /// the camera. That's the piece in hand where it's drawn, a road that's laid, or else the ground: on a seed's ground the
+    /// ground as drawn (lifted with the free cursor's lift), on the plain the plane of the cursor's level, where a raised
+    /// piece in hand is drawn. Past the grid's edge, the nearest tile on it, so the piece runs along the edge after the pointer.
     /// </summary>
     /// <remarks>
-    /// His report, 2026-11-30: near the edge the piece wouldn't go to the pointer. On a seed's ground it read the plane of
-    /// the cursor's level too, and the ground there was metres above or below it, so the tile came out a tile or two from
-    /// the one pointed at; and the ground drawn runs on 190 m past the grid each way, where pointing did nothing at all.
+    /// His reports, 2026-11-30. Near the edge the piece wouldn't go to the pointer: on a seed's ground this read the plane
+    /// of the cursor's level, metres above or below the ground there, a tile or two out, and nothing past the edge, where
+    /// the ground drawn runs on 190 m. Read off the ground alone, the pointer then looked straight past the piece in hand
+    /// at the road's end when it stood above the ground, so moving over it freed the cursor and the piece dropped off the
+    /// road's end (*"I want this to happen but this happens, how do we get both?"*). Both are things drawn, so both count.
     /// </remarks>
     private Tile? Pointed(Vector2 screen)
     {
         Vector3 from = _camera.ProjectRayOrigin(screen);
         Vector3 ray = _camera.ProjectRayNormal(screen);
-        Vector3? hit = (_bedded ?? _bare) is Sandrail.Core.Generation.Terrain ground
-            ? OnTerrain(ground, from, ray)
-            : ray.Y < -1e-4f ? from + (ray * ((TrackGrid.Middle(_cursor, _level).Y - from.Y) / ray.Y)) : null;
-        if (hit is not Vector3 at)
+        if (ray.Y > -1e-4f)
         {
             return null;
         }
 
-        System.Numerics.Vector3 o = TrackGrid.Origin;
-        return Clamped(new Tile((int)MathF.Floor((at.X - o.X) / TrackGrid.TileM), (int)MathF.Floor((at.Z - o.Z) / TrackGrid.TileM)));
-    }
+        Sandrail.Core.Generation.Terrain? ground = _bedded ?? _bare;
+        float plane = TrackGrid.Middle(_cursor, _level).Y;
+        float lift = !_atEnd && ground is not null ? _lift * TrackGrid.LevelM : 0.0f;
+        Placement hand = Hand().Placement;
+        var held = new PlacedPiece(_palette[_piece], hand);
+        HashSet<Tile> handTiles = held.Tiles.ToHashSet();
 
-    /// <summary>Where a ray from the camera first meets the ground, marched a couple of metres at a time and then halved down to a centimetre; null if it doesn't within the camera's reach.</summary>
-    private static Vector3? OnTerrain(Sandrail.Core.Generation.Terrain ground, Vector3 from, Vector3 ray)
-    {
-        float Above(float t)
+        // Start the walk just above the highest anything stands: the camera is far above most of it.
+        float top = TrackGrid.Origin.Y + ((Track.MaxLevel + 2) * TrackGrid.LevelM) + 60.0f;
+        float t = from.Y > top ? (from.Y - top) / -ray.Y : 0.0f;
+        for (float end = t + 3000.0f; t <= end; t += 1.0f)
         {
             Vector3 p = from + (ray * t);
-            return p.Y - ground.HeightAt(p.X, p.Z);
-        }
-
-        const float Step = 2.0f;
-        float near = 0.0f;
-        if (Above(near) <= 0.0f)
-        {
-            return null;
-        }
-
-        for (float far = Step; far <= 3000.0f; far += Step)
-        {
-            if (Above(far) <= 0.0f)
+            Tile tile = TileAt(p);
+            if (TrackGrid.Contains(tile))
             {
-                while (far - near > 0.01f)
+                if (handTiles.Contains(tile) && OnRoad(SpanOf(held, hand, tile), p.Y))
                 {
-                    float mid = (near + far) / 2.0f;
-                    (near, far) = Above(mid) > 0.0f ? (mid, far) : (near, mid);
+                    return tile;
                 }
 
-                return from + (ray * far);
+                foreach (PlacedPiece piece in Editor.PiecesAt(tile))
+                {
+                    if (OnRoad(SpanOf(piece, piece, tile), p.Y))
+                    {
+                        return tile;
+                    }
+                }
             }
 
-            near = far;
+            if (p.Y <= (ground is null ? plane : ground.HeightAt(p.X, p.Z) + lift))
+            {
+                return Clamped(tile);
+            }
         }
 
         return null;
     }
+
+    /// <summary>The tile a point is over, on the grid or off it.</summary>
+    private static Tile TileAt(Vector3 p)
+    {
+        System.Numerics.Vector3 o = TrackGrid.Origin;
+        return new Tile((int)MathF.Floor((p.X - o.X) / TrackGrid.TileM), (int)MathF.Floor((p.Z - o.Z) / TrackGrid.TileM));
+    }
+
+    /// <summary>Whether a height over a tile is on a piece's road there: no higher than its top, nor below its slab.</summary>
+    private static bool OnRoad(TileSpan span, float y) => span.Road && y <= span.HighM + 0.3f && y >= span.LowM - 1.5f;
+
+    /// <summary>
+    /// How high a piece's road runs over a tile, kept until the track changes: the pointer asks for each tile it crosses,
+    /// every time it moves, and a long piece takes a few hundred samples to measure.
+    /// </summary>
+    private TileSpan SpanOf(PlacedPiece piece, object key, Tile tile)
+    {
+        if (!ReferenceEquals(_spansOf, Editor.Laid) || _spans.Count > 20_000)
+        {
+            _spans.Clear();
+            _spansOf = Editor.Laid;
+        }
+
+        if (!_spans.TryGetValue((key, tile), out TileSpan span))
+        {
+            span = Stacking.Span(piece, tile);
+            _spans[(key, tile)] = span;
+        }
+
+        return span;
+    }
+
+    private readonly Dictionary<(object Key, Tile Tile), TileSpan> _spans = new();
+    private LaidTrack? _spansOf;
 
     private static Tile Clamped(Tile t) => new(Math.Clamp(t.Column, 0, TrackGrid.Size - 1), Math.Clamp(t.Row, 0, TrackGrid.Size - 1));
 
