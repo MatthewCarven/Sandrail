@@ -24,7 +24,7 @@ free of Godot. Its generator's `Hash64` and `GradientNoise` are ported here unch
 | [docs/M5-PLAN.md](docs/M5-PLAN.md) | **M5, the editor**: seven facts (validating is free; a track being built is unsound, and `Track.Load` refuses that; a piece builds in 1.5 ms, the ground in about 400 ms; big pieces want laying onto the road's open end; an edited generated track needs a name of its own; one key in, one key back), the model (`TrackEditor` in Core: place, erase, open ends, next, undo; the editor's camera, cursor, palette and problems), seven decisions (his, all taken as recommended 2026-11-24; M6 folded in), slices M5a–M5e, then his tuning. |
 | [docs/PROFILE-PLAN.md](docs/PROFILE-PLAN.md) | **The car profile, for his tuning (M1e)**: a car driven over a track by the autodriver, a sweep of cautions, one row a run in a CSV per track (time and slowest speed on each piece), his own runs beside them, a garage of cars, and each car's best clean run as a ghost (P4). Eight facts (a run is the same every time and at any speed; about ×10 headless; the autodriver plans from grip, top speed and downforce only, so the clean limit tells cars apart; his working `buggy.json` was a car kept nowhere else, now in his garage), seven decisions (his, all taken 2026-11-24, the sweep from 50% at his word), slices P1–P5. No breeding, at his word. |
 | [docs/PIECES-PLAN.md](docs/PIECES-PLAN.md) | **More pieces, crossings first** (his ask, 2026-11-26): ten facts (a tile holds one piece, which is why he can't go under; two levels clear; clearance measured on the road; a new field on a piece changes every fingerprint; the showroom's order is file names'), the model for crossings (stacking, pillars by themselves, legs), a shortlist of other pieces with their costs, what's pinned, five decisions (his), slices X1-X3 and P1 on. |
-| [docs/BANKS-PLAN.md](docs/BANKS-PLAN.md) | **Banks through a joint** (his ask, 2026-11-29: *"should two side by side corners have a flat area between them?"*). Two banked corners turning the same way meet flat today. Ten facts (22 of his 45 tracks have such a joint; a held car loses 5 km/h on a 30 m pair and nothing on 50 or 70 m; the autodriver loses 0.8 s a pair; a rule worked out at lay time isn't in the fingerprint; the generator lays its route to choose stunts), the model (`Lay` holds the bank at such joints on every track; the fingerprint reads the held joints; the generator's estimates read them flat), four decisions (his, 2026-11-29: always, on every track, generated ones too; he'll delete his sheets and ghosts), slices B1-B3. |
+| [docs/BANKS-PLAN.md](docs/BANKS-PLAN.md) | **Banks through a joint** (his ask, 2026-11-29: *"should two side by side corners have a flat area between them?"*). Two banked corners turning the same way meet flat today. Ten facts (22 of his 45 tracks have such a joint; a held car loses 5 km/h on a 30 m pair and nothing on 50 or 70 m; the autodriver loses 0.8 s a pair; a rule worked out at lay time isn't in the fingerprint; the generator lays its route to choose stunts), the model (`Lay` holds the bank at such joints on every track; the fingerprint reads the held joints; the generator's estimates read them flat), four decisions (his, 2026-11-29: always, on every track, generated ones too; he'll delete his sheets and ghosts), slices B1-B3. **B1 and B2 built 2026-11-29.** |
 | [WORKLOG.md](WORKLOG.md) | What happened and why, newest first. Findings worth keeping live here. |
 
 ## Non-negotiables
@@ -104,7 +104,7 @@ dotnet run --project Sandrail.Bench -c Release -- --fingerprints=<scratch copy o
 ```
 
 `--fingerprints` prints every track's fingerprint as the game works it out (the game's own, and with a folder its tracks
-too), its pieces, route, length and problems: run it before and after any change to the pieces or the track layer on a
+too), its pieces, route, length, the joints it banks through (only where there are any) and problems: run it before and after any change to the pieces or the track layer on a
 **scratch copy** of `%APPDATA%\Godot\app_userdata\Sandrail\tracks\`, and the two must match line for line, or his
 ghosts and sheets are orphaned (PIECES-PLAN, "Pinned").
 
@@ -408,10 +408,15 @@ down a level and a 50 m corner up or down two levels, a crossing's height in one
 do; the autodriver's plan reads a climbing corner's bank from its roll, since its up tips back with the climb
 (`bankFromRoll`; everywhere else as before, to the bit), and a sprint that climbs, crosses over itself and comes down is
 clean at 70 and 80%. Next: the corkscrew. The generator stays version 1.
-**Banks through a joint are planned** (2026-11-29, `docs/BANKS-PLAN.md`, his four decisions taken): two banked corners
-turning the same way will hold their bank where they meet instead of going flat, on every track, generated ones too. That
-moves 22 of his 45 tracks' fingerprints and nine of seeds 1-10's, while every seed's file stays the same and the generator
-stays version 1. He'll delete his sheets and ghosts himself. Slices B1-B3, about a day before his play.
+**Banks through a joint are built** (2026-11-29, `docs/BANKS-PLAN.md`, B1 and B2, his four decisions taken): two banked
+arc corners turning the same way hold their bank where they meet instead of going flat, on every track, generated ones
+too. `Lay` works out `PlacedPiece.HoldsBankIn`/`HoldsBankOut` by connection, the fingerprint folds them in where there
+are any (`Track.HeldBanks`), and the generator's stunt planner lays with `holdBanks: false`, so all 1000 seeds' files are
+byte for byte as before and the generator stays version 1. 22 of his 45 tracks moved fingerprint, Seed 5 among them, and
+nine of seeds 1-10 were re-pinned; the other 23 tracks and all 18 oracles are unchanged. The autodriver gains 1.4-1.8 s a
+sprint of two pairs, and the 50 m sprint is clean at 90%. He'll delete his sheets and ghosts himself. **B3, his play, is
+next.** **The new pieces stay out of the generator until he says his pieces are finished** (his word, 2026-11-29); when
+they go in, he's happy to lose all his tracks, so a version 2 can replace version 1 outright.
 Slow motion is in too: `,` and `.` (`GameClock`). **The stock car has his
 steering** (`maxSteerDeg` 21.35, `minSteerDeg` 2.05; fingerprint `4f918acd`), lifted from his saved
 buggy on the evening of 2026-11-23, and nothing else of his: players start with it and set it up by

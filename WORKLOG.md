@@ -2,6 +2,93 @@
 
 Newest first. What happened and why; findings worth keeping.
 
+## 2026-11-29 — Banks through a joint, built (BANKS-PLAN, B1 and B2)
+
+His *"Ok its a go on the plan"*. Two banked arc corners joined turning the same way now keep their bank where they meet,
+on every track, generated ones too.
+
+- **The turn**: `TurnCentreline` holds its bank to either end when told (`holdIn`, `holdOut`). An end that doesn't hold
+  eases by the same sum as before, to the bit.
+- **Lay**: works out `PlacedPiece.HoldsBankIn` and `HoldsBankOut` by connection, a road way out and the way in across
+  its edge at its level. A track being built gets them too, and so does a circuit's last piece into its first. Lay does
+  this before the tiles are covered, so a crossing's clearance is measured with the held bank. `Road()` passes the holds
+  on, and everything that reads the road follows without knowing: the slab, the collider, the racing line, the bed and
+  the rocks.
+- **The fingerprint**: `Track.HeldBanks` lists the held placements, and the fingerprint folds them in only where there
+  are any. Its time is unchanged (p50 4.0 ms).
+- **The generator**: its stunt planner lays with `holdBanks: false`, so a seed's stunts are chosen on the road they
+  always were. The track it hands back is laid, bedded and given rocks like every track.
+- **The editor**: it rebuilds a piece whose pillars or held ends change, so laying or erasing a corner redraws its
+  neighbour.
+- **The bench**: `--fingerprints` says how many joints a track banks through, only where it has any.
+
+**Checked**:
+- **Tests**: 434 pass (16 new in `BanksTests`).
+  - A held 30 m pair is the 180° turn eased over its outer quarters, frame for frame, to under a millimetre.
+  - Held joints meet edge to edge into 30, 50 and 70 m corners and the U-turn.
+  - An S, a banked corner into a flat one, the steep corner and a straight are left flat.
+  - A ring of four is banked all the way round.
+  - A deck three levels over a joint clears it flat by a centimetre and is refused held (fact 10).
+  - The editor holds a bank as the second corner goes down and drops it when that corner is erased.
+- **The generator's output**: all 1000 seeds make the same files, byte for byte, and `Lay` refuses none. The bench's
+  statistics are the same but for one figure: the most rocks on a track went from 228 to 226, since the bed moves under a
+  held joint and rocks keep off the bed. Nine of seeds 1-10 are re-pinned under version 1; seed 9 has no such joint:
+
+  | Seed | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | Before | 0ee16529 | 4a09abdd | 2d5bd980 | c834727f | 0070ecd8 | 1280f63f | 08cb7713 | 605be908 | f8c18769 | 6f10bf9e |
+  | Now | 463f625b | 2aeb9450 | b67c20b9 | d68ba10b | bd4fad82 | c9a3f588 | de5fda41 | d6b9cef6 | f8c18769 | 53091aec |
+- **His tracks**: a fresh scratch copy before and after. The 23 tracks without such a joint match line for line, the
+  shakedown (`8a6323aa`) and the crossover (`8eb50230`) among them. The 22 that the plan named moved, and all 45 are
+  still sound, so no crossing of his sits over a joint. Old and new fingerprints, and the joints each banks through:
+  - his own: `2` 582a0d34 → da98ab9a (10 joints), `test01` 5dc19272 → ba2af9d0 (4), `test02` 6cd89ee4 → a9e3f1bf (2),
+    `3` 9ae164f9 → fa94ba5a (1), `4` 847ed7b9 → 126ff5bb (1);
+  - Seed 5 (`gen-5v1` and his `gen-5`) 0070ecd8 → bd4fad82 (1), and `gen-7` 08cb7713 → de5fda41 (1);
+  - his saved generated tracks:
+    - two joints each: 250491 39a1fb18 → 9f79df68, 746109 438fa5be → 8089c8a3, 777986 529afa0e → 632cd2a7, 945540
+      1f767393 → c911f9e9;
+    - one each: 106392 01b5f660 → 7e8420af, 320179 4e0001c2 → 3162e60d, 452305 d7d0b39f → 23ed7e4e, 464398 373269dd
+      → 89674575, 496011 83ef92af → dcbe57e9, 615829 a450f6ee → 42129b3f, 633894 b39c3236 → 89e3bb0e, 637871 02509e9d
+      → f181b91d, 659757 0e93e037 → 0990e50b, 798282 52937814 → efb040dc.
+
+  That's 39 joints, as the plan counted. His unfinished `1` moved too (363dbb71 → 613cf507, 6 joints by connection).
+- **The oracles**: all 18 are byte for byte the same, `bank` included, since seed 1's three tallest banks aren't at its
+  joints.
+- **The autodriver**, the `track` oracle on fact 5's two sprints, now built of ordinary corners. Its times come out at
+  the plan's "bank through" rows:
+
+  | Sprint | 70% | 80% | 90% | 100% |
+  |---|---|---|---|---|
+  | 30 m, joint flat (the plan) | 30.05 | 29.08 | stuck | stuck |
+  | 30 m, now | 28.66 | 27.63 | stuck in the pair's second corner | finished, 17 s off the road |
+  | 50 m, joint flat (the plan) | 44.16 | 43.01 | stuck | stuck |
+  | 50 m, now | 42.46 | 41.18 | **40.19, clean** | finished, 13 s off the road |
+
+  The 50 m sprint matches the scratch 180° piece to the hundredth. The 30 m one is 0.22 s slower than it at 70 and 80%,
+  though the road matches to a millimetre. That's most likely the seam between two pieces (the collider, or the racing
+  line's samples); it isn't pinned down. At 90% the 30 m sprint sticks where the scratch piece got round off the road,
+  so that caution is on the edge either way.
+- **Seed 5** (`gen-5v1`):
+  - 70%: 1:25.19 before, 1:24.57 now.
+  - 80%: 1:26.39 before, off the road 0.08 s in the joint's second corner, (4, 1), sliding 46°. Now it's 1:22.30 and
+    clean, sliding 11° at worst.
+  - 90%: stuck before and after, at (2, 15), a corner that isn't at a joint.
+- **The look**: screenshots of the 30 m sprint's pair from outside the turn. Before, the outer edge dips to level at the
+  joint; now the wall runs through.
+- **Not checked here**: a pair laid in the editor window by keys alone. The editor's rebuild compares what each piece
+  was built as, the Core test holds the editor's laid track, and he'll see it in his play.
+
+**What's orphaned**, at his word: the ghosts and profile sheets on the 22 tracks above, his own bests on Seed 5 and `4`
+among them. The game deletes nothing; he said he'll delete his sheets and ghosts.
+
+**The generator, at his word**: he asked whether the new pieces go into the random generator, and to *"hold at that
+step while i get the rest of the pieces finished"*. They don't, in this plan; the generator stays version 1. When that
+step comes he's *"willing to loose all my tracks for the sake of simplicity and not maintaining like millions of older
+versions"*, so a version 2 can replace version 1 outright instead of keeping it generating beside it (PIECES-PLAN fact
+10's alternative), *"all up to you really when that point comes"*.
+
+**Next: B3, his play** on `test01`, `2` and Seed 5: does the joint feel right now?
+
 ## 2026-11-29 — Banks through a joint, planned (BANKS-PLAN)
 
 He asked *"should two side by side corners have a flat area between them? Like how difficult is this to implement"*, then

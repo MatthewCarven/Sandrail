@@ -5,6 +5,10 @@
 > where two banked corners are joined back to back, the road goes flat. Read [PIECES-PLAN.md](PIECES-PLAN.md) first (its
 > "Pinned", and P1 and P3 on how a bank eases) and [M2-PLAN.md](M2-PLAN.md)'s model. Every figure here was measured on
 > scratch pieces and scratch tracks, none of them kept. **His four decisions were taken the same day** (at the end).
+>
+> **B1 and B2 were built the same day** at his *"Ok its a go on the plan"*, with everything in "Pinned" holding. The
+> worklog has the figures: 1000 seeds' files byte for byte, the 22 tracks' old and new fingerprints, the 18 oracles
+> unchanged, and the sprints and Seed 5 before and after. **B3, his play, is next.**
 
 Every banked corner eases its bank in from flat over its first half and out to flat over its second (M2's ease, 0.5), so
 it meets a straight on the flat. Two banked corners joined meet on the flat too. At the joint the road lies level while
@@ -121,7 +125,7 @@ Out of scope, on purpose:
 10. **A held bank changes clearance.** At the joint the outer edge stands 3.4 m up, where today it's level. A deck
     crossing over a joint has less room under it (PIECES-PLAN fact 4), so `Lay` must measure with the held bank. No
     generated route crosses itself, and the crossover has no joined banked corners. Whether any of his tracks has a deck
-    over a joint is for B1 to check.
+    over a joint was for B1 to check: none has, since all 45 stayed sound.
 
 ---
 
@@ -211,7 +215,7 @@ went the other way and is folded into decision 1.
 
 ## B1: the bank through a joint, in Core
 
-About half a day with tests.
+About half a day with tests. **Built 2026-11-29.**
 
 - **Core**:
   - `TurnCentreline` takes its ease at each end separately, and a held end has none.
@@ -233,7 +237,7 @@ About half a day with tests.
 
 ## B2: in the game and the editor
 
-A few hours.
+A few hours. **Built 2026-11-29**, all but the editor's keys-alone check, which is left to his play.
 
 - **Game**: the editor rebuilds pieces whose held ends change. Nothing else changes, since everything reads the road.
 - **Checks**:
