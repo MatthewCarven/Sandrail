@@ -1,0 +1,144 @@
+# A one-off trial, never merged: does Linux give the same numbers as Windows, and what does each check cost?
+name: trial
+
+on:
+  push:
+    branches: [ci-trial]
+
+jobs:
+  dotnet:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+      - name: Build everything
+        run: time dotnet build Sandrail.slnx --nologo
+      - name: Core tests
+        run: time dotnet test Sandrail.slnx --nologo --no-build
+      - name: Generate 1000 seeds
+        run: time dotnet run --project Sandrail.Bench -c Release -- --generate --seeds=1000 --save=gen | tee generate.txt
+      - name: Fingerprint them
+        run: time dotnet run --project Sandrail.Bench -c Release --no-build -- --fingerprints=gen | tee fingerprints.txt
+      - name: Hash the saved files
+        run: |
+          python - <<'EOF'
+          import hashlib, pathlib
+          with open("hashes.txt", "w", newline="\n") as out:
+              for f in sorted(pathlib.Path("gen").glob("*.json")):
+                  b = f.read_bytes().replace(b"\r\n", b"\n")
+                  out.write(f"{hashlib.sha256(b).hexdigest()} {f.name}\n")
+          EOF
+          wc -l hashes.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dotnet-${{ runner.os }}
+          path: |
+            generate.txt
+            fingerprints.txt
+            hashes.txt
+
+  viewer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tools/profile-viewer/requirements.txt
+      - run: python -m pip install "dearpygui>=2.3" "pytest>=7"
+      - run: python -m pytest tools/profile-viewer/tests -q
+
+  godot:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            zip: Godot_v4.7.1-stable_mono_linux_x86_64
+            exe: Godot_v4.7.1-stable_mono_linux_x86_64/Godot_v4.7.1-stable_mono_linux.x86_64
+          - os: windows-latest
+            zip: Godot_v4.7.1-stable_mono_win64
+            exe: Godot_v4.7.1-stable_mono_win64/Godot_v4.7.1-stable_mono_win64_console.exe
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+      - id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ matrix.zip }}
+          key: godot-4.7.1-mono-${{ runner.os }}
+      - name: Download Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          time curl -sSLf -o godot.zip "https://github.com/godotengine/godot/releases/download/4.7.1-stable/${{ matrix.zip }}.zip"
+          unzip -q godot.zip && rm godot.zip
+          ls -la "${{ matrix.zip }}"
+      - run: chmod +x "${{ matrix.exe }}" || true
+      - name: Build the game
+        run: time dotnet build Sandrail.Game --nologo
+      - name: Import
+        run: time "${{ matrix.exe }}" --log-file "$RUNNER_TEMP/import.log" --path Sandrail.Game --headless --import 2>&1 | tail -30
+      - name: Headless check
+        run: |
+          time "${{ matrix.exe }}" --log-file "$RUNNER_TEMP/check.log" --path Sandrail.Game --headless --quit-after 240 2>&1 | tee check.txt | tail -40
+          grep -F "Core linked: Hash64.Mix(0) = 0xE220A8397B1DCDAF" check.txt
+      - name: Oracles
+        shell: pwsh
+        run: |
+          $t = [Diagnostics.Stopwatch]::StartNew()
+          pwsh tools/oracles.ps1 -Godot "${{ matrix.exe }}" | Tee-Object oracles.txt
+          "oracles took $($t.Elapsed)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: godot-${{ runner.os }}
+          path: |
+            check.txt
+            oracles.txt
+
+  compare:
+    needs: dotnet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+      - name: Linux against Windows
+        run: |
+          ls -R
+          for f in fingerprints.txt hashes.txt; do
+            echo "== $f"
+            if diff dotnet-Linux/$f dotnet-Windows/$f > diff-$f; then echo "identical ($(wc -l < dotnet-Linux/$f) lines)"; else echo "DIFFERS: $(grep -c '^<' diff-$f) lines"; head -40 diff-$f; fi
+          done
+          echo "== generate.txt (timings aside)"
+          diff <(grep -v " ms:" dotnet-Linux/generate.txt | grep -v "saved to") <(grep -v " ms:" dotnet-Windows/generate.txt | grep -v "saved to") && echo identical
