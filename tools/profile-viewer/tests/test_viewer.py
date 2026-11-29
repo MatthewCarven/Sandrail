@@ -121,20 +121,48 @@ def test_a_sheet_that_goes_away_falls_back_to_another(view, folder):
     assert view.current.track == "Seed 5"
 
 
+def shown_text(tag):
+    """The text items directly in a part of the window: the list's or the table's place."""
+    return [dpg.get_value(i) for i in dpg.get_item_children(tag, 1) if dpg.get_item_type(i) == "mvAppItemType::mvText"]
+
+
 def test_an_empty_folder_opens_its_first_sheet_when_the_game_writes_one(view, tmp_path):
     empty = tmp_path / "empty"
     empty.mkdir()
     view.set_folder(empty)
-    assert view.current is None
+    assert view.current is None and view.table is None
+    assert shown_text(viewer.Viewer.HOLDER) == [viewer.NO_SHEETS]
+    assert shown_text(viewer.Viewer.LIST) == ["No sheets here yet."]
+    assert dpg.get_value(viewer.Viewer.STATUS) == "No sheets in this folder yet."
     write_sheet(empty / "Shakedown 8a6323aa.csv", ["when,time s", "x,1"])
     view.tick(10_000.0)
     assert view.current.track == "Shakedown" and len(view.row_ids) == 1
+    assert viewer.NO_SHEETS not in shown_text(viewer.Viewer.HOLDER)
 
 
 def test_a_missing_folder_says_so(view, tmp_path):
     view.set_folder(tmp_path / "nope")
     assert view.current is None and view.table is None
-    assert dpg.get_value(viewer.Viewer.STATUS) == "No sheets in this folder."
+    assert shown_text(viewer.Viewer.HOLDER) == [viewer.NO_FOLDER]
+    assert shown_text(viewer.Viewer.LIST) == ["No such folder."]
+    assert dpg.get_value(viewer.Viewer.STATUS) == "No such folder."
+
+
+def test_a_missing_folder_the_game_makes_then_writes_into(view, tmp_path):
+    """The game makes its profiles folder as it first profiles a car: the window notices the folder, then the sheet."""
+    folder = tmp_path / "profiles"
+    view.set_folder(folder)
+    folder.mkdir()
+    view.tick(10_000.0)
+    assert shown_text(viewer.Viewer.HOLDER) == [viewer.NO_SHEETS]
+    assert shown_text(viewer.Viewer.LIST) == ["No sheets here yet."]
+    write_sheet(folder / "cars.csv", CARS)
+    view.tick(20_000.0)
+    assert view.current is None and shown_text(viewer.Viewer.HOLDER) == [viewer.NO_SHEETS]
+    write_sheet(folder / SHEET, [HEADER] + ROWS)
+    view.tick(30_000.0)
+    assert view.current.track == "Shakedown" and len(view.row_ids) == 4
+    assert "4 runs" in dpg.get_value(viewer.Viewer.STATUS)
 
 
 def test_a_sheets_own_path_opens_its_folder_and_it(view, folder):

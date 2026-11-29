@@ -9,6 +9,8 @@ Run `dist\SandrailProfiles.exe` (after `build.cmd`), or `python viewer.py`.
 
 - **The folder** is the game's profiles folder unless you change it: type a path and press Enter, or Browse.
   Your folder, sheet, ticked groups and sort are remembered in `%LOCALAPPDATA%\SandrailProfiles\viewer.json`.
+  A folder with no sheets yet (yours whenever the autodriver changes), or none at all (the game makes it as it first
+  profiles a car), says so where the table goes, and the first sheet opens by itself as soon as the game writes it.
 - **The sheets** are down the left, one a track. A track's `(2)` and `(written while open)` files are read with
   it as one sheet, the list saying how many files (a newer game's header starts a `(2)`, as the track column did
   on 2026-11-25). Every row has a `track`, from the file's name for a row older than that column. `cars.csv`
@@ -95,5 +97,6 @@ with PyInstaller. The exe isn't committed. Antivirus sometimes looks twice at a 
   `NN <piece> km/h`, the six summary names); a column it doesn't know goes with the run. If those names change in
   `CarSheet.cs`, change `sheets.py` and its tests with them.
 
-Tests: `python -m pytest tests` (the reader and the window, headless; one test reads his real profiles folder,
-if this machine has one, and checks it's left untouched).
+Tests: `python -m pytest tests` (the reader and the window, headless). Every folder they read is one they wrote, but
+one: it copies his real profiles folder's sheets, each cut at its last line end so the game can go on writing, and
+reads the copy whole; it's skipped while he has no sheets, so no test waits on his data.

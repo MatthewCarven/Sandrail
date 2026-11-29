@@ -126,6 +126,14 @@ COPIED_SHOWN = 140
 
 DEFAULT_GROUPS = {g: g != sheets.CAR for g in sheets.GROUPS}
 
+#: What the window says where the table goes when there's no sheet to show (2026-11-30): his folder has none whenever
+#: the autodriver changes, and the game makes the folder only as it first profiles a car. Either way the sheets show up
+#: by themselves once the game writes them.
+NO_FOLDER = ("No such folder. The game makes its profiles folder as it first profiles a car (Esc, then Profile), and the "
+             "sheets show here by themselves once it does. Or type another folder above, or Browse.")
+NO_SHEETS = ("No sheets here yet. The game writes one for each track as it profiles a car (Esc, then Profile), and each "
+             "shows here by itself as soon as it's written, its runs as they're driven.")
+
 #: How many columns the boxes above the table sort by, the first the most significant (his ask, 2026-11-25).
 SORT_KEYS = 3
 NO_COLUMN = "(none)"
@@ -256,7 +264,8 @@ class Viewer:
     def refresh_list(self) -> bool:
         """Re-list the folder's sheets if its contents changed; says whether they did."""
         entries = sheets.list_tracks(self.folder)
-        stamp = [(e.key, tuple(p.name for p in e.paths)) for e in entries]
+        there = self.folder.is_dir()  # a missing folder made by the game is a change, before it has a sheet
+        stamp = (there, [(e.key, tuple(p.name for p in e.paths)) for e in entries])
         if stamp == self._folder_stamp:
             return False
         self._folder_stamp = stamp
@@ -264,7 +273,7 @@ class Viewer:
         if self.current is not None:  # the same entry, with any file that's come since (a (2), say)
             self.current = next((e for e in entries if e.key == self.current.key), self.current)
         dpg.delete_item(self.LIST, children_only=True)
-        if not self.folder.is_dir():
+        if not there:
             dpg.add_text("No such folder.", parent=self.LIST)
         elif not entries:
             dpg.add_text("No sheets here yet.", parent=self.LIST, wrap=230)
@@ -304,7 +313,12 @@ class Viewer:
         self._sheet_stamp = stamp
         if self.current is None:
             self._clear_table()
-            self.status("Pick a sheet on the left." if self.entries else "No sheets in this folder.")
+            if self.entries:
+                self.status("Pick a sheet on the left.")
+            else:
+                there = self.folder.is_dir()
+                dpg.add_text(NO_SHEETS if there else NO_FOLDER, parent=self.HOLDER, wrap=640)
+                self.status("No sheets in this folder yet." if there else "No such folder.")
             return True
         try:
             table = sheets.load(self.current, self.folder)

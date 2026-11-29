@@ -68,8 +68,23 @@ def test_lists_sheets_and_their_siblings_never_cars_or_locks(tmp_path):
     assert sheets.list_sheets(tmp_path)[1].label == "4  847ed7b9  (2)"
 
 
-def test_a_missing_folder_lists_nothing(tmp_path):
-    assert sheets.list_sheets(tmp_path / "nope") == []
+@pytest.mark.parametrize("state", ["missing", "empty", "cars.csv alone"])
+def test_a_folder_with_no_sheets_lists_nothing(tmp_path, state):
+    """The game makes its profiles folder as it first profiles a car, and his is emptied whenever the autodriver
+    changes; cars.csv with no sheet beside it is no sheets too."""
+    folder = tmp_path / "profiles"
+    if state != "missing":
+        folder.mkdir()
+    if state == "cars.csv alone":
+        write_sheet(folder / "cars.csv", CARS)
+        (folder / ".~lock.cars.csv#").write_bytes(b"x")
+    assert sheets.list_sheets(folder) == []
+    assert sheets.list_tracks(folder) == []
+    book = sheets.read_cars(folder)
+    if state == "cars.csv alone":
+        assert sheets.cars_files(folder) == [folder / "cars.csv"] and set(book.by_print) == {"4f918acd", "5d844085"}
+    else:
+        assert sheets.cars_files(folder) == [] and book.columns == [] and book.by_print == {}
 
 
 # ------------------------------------------------------------------ the table
@@ -264,28 +279,59 @@ def test_the_games_append_goes_through_while_python_holds_the_sheet(folder):
     assert sheets.read(path)[1][-1][:2] == ["new", "row"]
 
 
-# ------------------------------------------------------------------ his real sheets, read only
+# ------------------------------------------------------------------ a whole folder, read only
 
 
-REAL = sheets.DEFAULT_FOLDER
-
-
-@pytest.mark.skipif(not REAL.is_dir(), reason="no profiles folder on this machine")
-def test_his_real_sheets_read_and_are_left_untouched():
-    files = sheets.list_sheets(REAL) + [sheets.SheetFile(p, "cars", "") for p in sheets.cars_files(REAL)]
-    before = {f.path: sheets.stamp(f.path) for f in files}
-    for f in sheets.list_sheets(REAL):
+def read_whole_folder(folder: Path) -> int:
+    """Reads every entry in the folder as the viewer would and checks it: each sheet has a row for each line after its
+    header, every row has its track, and All tracks has every track's runs. Nothing is written: every file's size and
+    time are the same after. Says how many runs there are; a folder with no sheets has none."""
+    files = [f.path for f in sheets.list_sheets(folder)] + sheets.cars_files(folder)
+    before = {p: sheets.stamp(p) for p in files}
+    for f in sheets.list_sheets(folder):
         table = sheets.load(f.path)
         lines = [l for l in sheets.read_text(f.path).splitlines() if l]
-        assert len(table.rows) == len(lines) - 1
-        assert table.columns[0].name == "when"
-    runs = 0
-    for entry in sheets.list_tracks(REAL):
-        table = sheets.load(entry, REAL)
+        assert len(table.rows) == max(len(lines) - 1, 0)
+        assert not lines or table.columns[0].name == "when"
+    everything = runs = 0
+    for entry in sheets.list_tracks(folder):
+        table = sheets.load(entry, folder)
         if entry.everything:
             everything = len(table.rows)
         else:
             runs += len(table.rows)
         assert all(r[table.index("track")] for r in table.rows)
     assert everything == runs
-    assert {f.path: sheets.stamp(f.path) for f in files} == before
+    assert {p: sheets.stamp(p) for p in files} == before
+    return runs
+
+
+def test_a_whole_folder_reads_and_is_left_untouched(two_tracks):
+    assert read_whole_folder(two_tracks) == 5
+
+
+def test_a_folder_with_no_sheets_reads_as_no_runs(tmp_path):
+    """His folder is emptied whenever the autodriver changes (2026-11-29), and the game makes it only as it first
+    profiles a car; the test of his real sheets once failed on an empty one."""
+    write_sheet(tmp_path / "cars.csv", CARS)
+    assert read_whole_folder(tmp_path) == 0
+    assert read_whole_folder(tmp_path / "nope") == 0
+
+
+@pytest.fixture
+def his_sheets(tmp_path):
+    """His real sheets and cars.csv copied, each cut at its last line end: read in place, a row the game appends between
+    two reads (an overnight profile writes one every few seconds) would look like a lost row or a written file. Skipped
+    while he has no sheets, so no test waits on his data."""
+    real = [f.path for f in sheets.list_sheets(sheets.DEFAULT_FOLDER)]
+    if not real:
+        pytest.skip("no sheets in his profiles folder yet")
+    for path in real + sheets.cars_files(sheets.DEFAULT_FOLDER):
+        data = path.read_bytes()
+        (tmp_path / path.name).write_bytes(data[:data.rfind(b"\n") + 1])
+    return tmp_path
+
+
+def test_his_real_sheets_read_whole(his_sheets):
+    """The same check on what the game really writes, from a copy: his folder is only read, to copy it."""
+    assert read_whole_folder(his_sheets) > 0

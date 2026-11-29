@@ -2,6 +2,31 @@
 
 Newest first. What happened and why; findings worth keeping.
 
+## 2026-11-30 — The profile viewer on an empty folder
+
+The autodriver's change left his profiles folder empty, and one viewer test failed on it, so `build.cmd` wouldn't build.
+
+**The test, not the viewer.** The test that read his real sheets checked that All tracks holds every track's runs, and
+an empty folder has no All tracks entry, so its count was never set (`UnboundLocalError`). Reproduced by running the old
+test with `APPDATA` pointed at an empty folder. It had a second weakness: it read his folder in place and checked no file
+had changed, and an overnight profile appends a row every few seconds (Seed 5's sheet grew while the tests ran), so a
+build during a profile could fail with nothing wrong.
+
+**Now** the check is a helper, run on a folder of known sheets (always), on an empty and a missing folder (no runs), and
+on **a copy of his sheets**, each cut at its last line end, skipped while he has none. No test waits on his data, and the
+one that reads it can't be tripped by the game writing. `sheets.py` itself was fine (a missing folder lists nothing);
+new tests pin it for a missing folder, an empty one and `cars.csv` alone.
+
+**The window** didn't crash either, but the table's place was blank, with only "No sheets here yet." small in the list,
+and a missing folder's status line said "No sheets in this folder." Now where the table goes it says there are no sheets
+yet and that each shows by itself as the game writes it, or that there's no such folder and the game makes it as it
+first profiles a car. **A missing folder the game then made stayed "No such folder."** until a sheet came, since the list
+noticed only sheets; it notices the folder now.
+
+**Checked:** 79 viewer tests pass (5 new), and `build.cmd` builds. Screenshots: an empty folder, a missing one, and a
+missing one that a script made after 3 s and copied his Crossover sheet into after 5.5 s, which opened by itself with
+all 761 runs; the exe on the empty folder. His folder was only read, to copy it.
+
 ## 2026-11-29 — The autodriver brakes later, and is warier of slip
 
 His ask: *"The autodriver is about as pessimistic as it needs to be for corners but not as optimistic as it could be about
