@@ -2,6 +2,30 @@
 
 Newest first. What happened and why; findings worth keeping.
 
+## 2026-12-23 — Generator version 2, planned
+
+Asked whether his pieces are finished and ready for the generator: *"Yes, plan it"*. The plan is `docs/GENERATOR-2-PLAN.md`,
+with five decisions for him. Nothing in the game has changed.
+
+- **His own tracks set the aim.** The six he has built since elevated roads (`test03` to `test-09`, read from a scratch
+  copy) are all circuits of 2.3 to 4.1 km on a seed's ground. All six cross over themselves, 200 of their 427 pieces are on
+  legs, and there isn't a jump, a loop or a checkpoint on any of them. Version 1 stops at 1.5 km a lap and can do none of
+  that.
+- **A scratch prototype first**, of the walk and the levels, because crossings were the part that might not have worked.
+  Roads that share a tile must be two levels apart there, and the level chooser works along one line, so it now remembers
+  the level at a crossing's first visit until the second. 96 seeds, none refused by `Lay`, two in three crossing themselves.
+- **Driven by the `track` oracle at 70%**: 23 of its 28 tracks clean, against 10 of 14 for version 1's seeds 1 to 14. At 80%,
+  12 of 28 against 6 of 14, on about twice the road. The prototype had no stunts and version 1's tracks do, so that
+  flatters it a little. His six: one clean at 70% and none at 80%, and three laps of 4 km run
+  past the oracle's 300 seconds, which stopped two that were still clean.
+- **Two traps found on the way**: a checkpoint under a deck would be passed from the road above it (a gate counts up to 6 m
+  up, and a deck two levels over is at 5), and half of all crossings make a loop shorter than the checkpoint spacing, so a
+  car could drop off the deck and skip it.
+- **A figure put right**: the first count of places for the steep bank came out near none, because it read the speed after
+  braking for the ordinary corner that was there. With the steep one in place it's 1.6 to 1.9 a track.
+- **No saved track is lost.** He was ready for that, but a saved track is its pieces and its ground's seed, and version 2
+  changes neither the ground nor any piece.
+
 ## 2026-12-23 — CI, on GitHub
 
 He asked for a CI pipeline, and after a trial run on 30 November picked all three things recommended to him: every check,
