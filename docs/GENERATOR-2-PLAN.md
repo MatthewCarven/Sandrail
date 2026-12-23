@@ -10,8 +10,13 @@ corners, U-turns, climbing corners, a steep-banked corner, a hump, a tabletop, a
 that change what a track can be: **roads that cross over themselves** and **roads on legs**. Version 2 uses all of them.
 
 **The aim comes from his own tracks**, not from the list of pieces. He has built six since elevated roads landed (fact 1),
-and they're much alike: long circuits that climb, run on legs and pass over themselves. Version 2 should make tracks like
-those from a seed.
+and they're much alike: long circuits that climb, run on legs and pass over themselves. Version 2 takes the crossings, the
+legs and the climbing from them.
+
+**But it isn't a copy of how he builds** (his word, 2026-12-23, on reading this plan): *"dont worry about my choices in
+regard to build style like for the authentic stunts experience the loop de loop is essential driving experience"*, and
+*"like never doing it before would do just to experience but i like the generator so far"*. So **every track has a loop**, for
+whoever has never driven one, and what version 1 does well stays: its corners, its banks, its lengths of straight.
 
 What ships, if he says yes: **the walk and the levels** (G1), **stunts, banks and gates** (G2), **the corkscrew and
 surfaces** (G3), **version 2 in the game** (G4), and **a play** (G5, his).
@@ -21,7 +26,7 @@ corners or slopes (a lever), and the autodriver.
 
 ---
 
-## Ten facts that shape it
+## Eleven facts that shape it
 
 1. **What he builds isn't what the generator makes.** His six (`test03` to `test-09`, read from a scratch copy), beside
    seeds 1 to 1000 of version 1:
@@ -60,7 +65,9 @@ corners or slopes (a lever), and the autodriver.
    | His six (3 laps) | 1 of 6, and 2 more clean when time ran out | 0 of 6 |
 
    So twice the road, with crossings and climbs, is no harder on the autodriver than today's. **Not quite like for like**:
-   version 1's tracks have their jumps and loops, and the prototype had no stunts yet. His own are harder: they go much higher. (The oracle stops at 300 seconds, which three laps of 4 km don't fit in.)
+   version 1's tracks have their jumps and loops, and the prototype had no stunts yet (fact 11 has the
+   loops put in). His own are harder: they go much higher. (The oracle stops at 300 seconds, which three laps of 4 km don't
+   fit in.)
 6. **A crossing is a shortcut unless a checkpoint says otherwise.** A car that drops off the deck lands on the road below
    and has skipped the loop between. Half the prototype's crossings made a loop shorter than 400 m, the spacing between
    checkpoints, so spacing alone would miss them.
@@ -78,6 +85,14 @@ corners or slopes (a lever), and the autodriver.
 10. **The corkscrew has nowhere to go.** It's 3 × 5 tiles and comes out two tiles to the side, and no plain road does
     that. The loop had the same problem at M3, and the S-bend was made as its plain twin (M3-PLAN fact 5). The corkscrew
     needs one too: a **wide S-bend**, two 43.6° arcs of 72.5 m on 3 × 5 tiles.
+11. **A loop on every track has to be planned for by the walk.** Left to luck it goes where an S-bend happens to have a
+    run-up before it and road after it: about one track in five on version 1 (211 loops in 1000 seeds), and 40% of the
+    prototype's, whose other S-bends mostly had a corner too soon after. Given **a move of its own**, two straights, the
+    S-bend and two straights, the prototype's first walk had a place for a loop on 88% of tracks, and **within four walks
+    all 300 did** (150 circuits, 150 sprints), judged by the same speed estimate, as long and as often crossed as before.
+    Driven at 70%, 14 circuits and 14 sprints with the loop in: **every loop taken cleanly**, in at 88 to 96 km/h and 80
+    over the top, and 22 of the 28 tracks clean, against 23 of the 28 without loops. What went wrong was on slopes and
+    corners elsewhere.
 
 ---
 
@@ -89,6 +104,9 @@ the stunt and surface dials still can't move the route.
 **The walk** (`RouteWalker`):
 - **More moves**: the 70 m corner and the U-turn, each left and right, and the wide S-bend, beside today's straights, 30
   and 50 m corners, S-bend and chicane.
+- **A place for the loop**: two straights, an S-bend and two straights, laid as one move, once a track (fact 11). A walk
+  with nowhere the speed estimate would let a loop stand is thrown away and another tried, as with a crossing that can't
+  be climbed to.
 - **Over a road**: a straight may be laid on a tile holding one plain straight that runs across it. Never the start, the
   finish or the line, and never a third road. Weighted up so that crossings happen, up to three a track.
 - **A length of its own**: drawn from the route's seed inside the range (decision 1), with a 500 m window above it.
@@ -104,8 +122,8 @@ the stunt and surface dials still can't move the route.
 - **crossings held apart** (fact 3): both roads level at the crossing and at least two levels apart, whichever is on top.
   **Some are drawn taller**, three or four levels, from the route's seed, since his are;
 - **legs cheaper than earth**: past 3 m, a metre of height costs 0.4 of what it did, so a road may carry on across a
-  valley where today it would follow the ground down. **The dial to push first**: with that, the prototype put 8% of its
-  pieces on legs, against his 47%.
+  valley where today it would follow the ground down. With that, the prototype put 8% of its
+  pieces on legs, against his 47%; a dial to try at the play, not a target.
 
 **Legs or land**: the editor's own rule (`TrackEditor.StandsClear`, moved to where both can use it), so a generated road
 goes up on legs exactly where a plain click would put it (decision 4). Such a track is written in format 4.
@@ -123,7 +141,8 @@ arrives at faster than its 20° bank holds becomes the steep one.**
 | Loop | an S-bend | 90 |
 | Corkscrew | a wide S-bend | 105 |
 
-Never on a crossing or under one. The estimate reads the same plan the autodriver drives (`DrivingProfile`), on the road as
+**The loop is placed first**, one on every track, and the rest go round it, so chance can't leave it out. Never on a
+crossing or under one. The estimate reads the same plan the autodriver drives (`DrivingProfile`), on the road as
 it's really laid, banked joints included. Both were held back only so version 1's seeds wouldn't move (BANKS-PLAN fact 8),
 so `Lay`'s `holdBanks` switch goes.
 
@@ -154,12 +173,13 @@ no version 1 kept generating beside it, was his word already (2026-11-29).
 
 1. **Length: laps of 1 to 3 km, and sprints of 1 to 2.5 km.** Three laps where a lap is under 1.5 km and two where it's
    longer, so a circuit is a run of about two to four and a half minutes. Half the seeds stay circuits. The alternatives:
-   **as today** (laps up to 1.5 km, sprints to 2), or **as long as his** (laps to 4 km), which run to six minutes and fill the grid.
+   **as today** (laps up to 1.5 km, sprints to 2), or **as long as his** (laps to 4 km), which run to six
+   minutes and fill the grid.
 2. **Crossings on about two tracks in three**, up to three on one, some of them tall. The alternatives: on **every** track,
    which costs variety, or on **a few**, as a surprise.
-3. **Stunts on most tracks, about two each**, humps and tabletops the commonest and a loop or a corkscrew on about one in
-   three. This adds the wide S-bend, one more plain piece, which the editor gets too. He puts no stunts on his own tracks,
-   so the alternative is worth asking: **as few as today**, about one a track.
+3. **Stunts: taken, 2026-12-23. A loop on every track** ("essential"), and about one more stunt beside it, humps and
+   tabletops the commonest and a corkscrew on about one in three. This adds the wide S-bend, one more plain piece, which the
+   editor gets too. As first asked, a loop or a corkscrew was on one track in three, from there being none on his own.
 4. **On legs where the road stands clear of the ground**, the editor's plain click. The alternative: **raised land
    everywhere but at crossings**, as version 1, where a car that runs wide can drive back up. On legs it falls.
 5. **A little dirt and sand**: a stretch on about one track in four. The alternative: **none**, and they stay the editor's.
@@ -168,7 +188,7 @@ no version 1 kept generating beside it, was his word already (2026-11-29).
 
 ## G1: the walk and the levels
 
-- **Core:** the moves, crossings, a length for each seed, the levels as above, legs, and the 70 m corner and U-turn banked.
+- **Core:** the moves, crossings, a place for the loop, a length for each seed, the levels as above, legs, and the 70 m corner and U-turn banked.
 - **Bench:** `--generate` reports crossings, how far apart they are, pieces on legs, climbing corners, and walks thrown away.
 - **Checks:** 1000 seeds, none refused by `Lay` and none without a track; every crossing two levels clear; the levels on
   small routes against a search of every possibility; a median under 200 ms and nine in ten under 600; the same seed twice,
@@ -179,7 +199,7 @@ no version 1 kept generating beside it, was his word already (2026-11-29).
 - **Core:** the hump, the tabletop and the steep bank; stunts kept off crossings; checkpoints on every loop; the estimate on
   the autodriver's plan; `holdBanks` removed.
 - **Checks:** every stunt in 1000 seeds is one the estimate approved; the route is the same with stunts on and off; no gate
-  under a deck, and none of the loops without one; under one track in ten with no stunt.
+  under a deck, and none of the crossings' loops without one; **a loop on every one of the 1000**.
 
 ## G3: the corkscrew and surfaces
 
@@ -192,7 +212,7 @@ no version 1 kept generating beside it, was his word already (2026-11-29).
 - **`TrackGenerator.Version` 2**, seeds 1 to 10 pinned under it, version 1's code and its own tests gone; the menu's words
   for an old code checked; the `track` oracle's limit of 300 seconds raised to suit long tracks.
 - **Checks:** the `track` oracle on seeds 1 to 28 at 70%, **at least 20 clean**, version 1's share (10 of 14; the
-  prototype's 23 of 28 were without stunts), and where one isn't, where; screenshots from above and from the car; the
+  prototype's was 22 of 28 with a loop on each), and where one isn't, where; screenshots from above and from the car; the
   tests, the headless check, the oracles and CI; then a pull request, and main.
 
 ## G5: the play

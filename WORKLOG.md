@@ -25,6 +25,13 @@ with five decisions for him. Nothing in the game has changed.
   braking for the ordinary corner that was there. With the steep one in place it's 1.6 to 1.9 a track.
 - **No saved track is lost.** He was ready for that, but a saved track is its pieces and its ground's seed, and version 2
   changes neither the ground nor any piece.
+- **A loop on every track, his word on reading it**: *"dont worry about my choices in regard to build style like for the
+  authentic stunts experience the loop de loop is essential driving experience"*, and *"like never doing it before would do
+  just to experience but i like the generator so far"*. I'd read too much into his own tracks having no stunts, and offered
+  a loop on one track in three. Measured: version 1 puts one on about one track in five (211 in 1000 seeds), and left to
+  luck the prototype had room for one on 40%, the corner after it mostly coming too soon. With the run-up, the S-bend and
+  the road after it laid as **one move of the walk**, it's 88% at the first walk and all 300 tracks within four.
+  Driven at 70% with the loops in: every loop taken cleanly, 22 of 28 tracks clean (23 without).
 
 ## 2026-12-23 — CI, on GitHub
 
