@@ -25,17 +25,22 @@ jobs side by side, CLAUDE.md's "CI" for what to do when it's red.
   it, and the same commit with the right baseline was green.
 - **`unzip` had gone** from GitHub's machine since the trial, so Godot's zip is opened with Windows' own `tar`.
 
-Times on GitHub, in seconds, over the four runs on the branch:
+Times on main, in seconds: its [first run](https://github.com/MatthewCarven/Sandrail/actions/runs/51256822672), nothing
+cached, and [one by hand](https://github.com/MatthewCarven/Sandrail/actions/runs/51257278070) after it, packages and Godot
+cached. **Under three minutes either way**: the caches save the build 20 s, and GitHub's machines differ by more than that
+from run to run (on the branch the longest job took 151 to 241).
 
-| | s |
-|---|---|
-| Build all four projects | 19 (packages cached) to 69 |
-| 474 Core tests | 33-52 |
-| 1000 seeds, four lots at once (176 one after another) | 65-109 |
-| **that job, the longest** | **151-241** |
-| the 18 oracles | 44-57 |
-| **the Godot job**, its download 3 | **115** |
-| **the viewer's tests** | **28-34** |
+| | first | cached |
+|---|---|---|
+| Build all four projects | 44 | 21 |
+| 474 Core tests | 31 | 31 |
+| 1000 seeds, four lots at once (176 one after another) | 62 | 60 |
+| **that job** | **157** | **137** |
+| Godot's download, the game's build, import, headless check | 40 | 36 |
+| the 18 oracles | 73 | 81 |
+| **that job** | **143** | **142** |
+| **the viewer's tests** | **41** | **33** |
+| **the whole run** | **161** | **168** |
 
 ## 2026-11-30 — Elevated or on raised land (PIECES-PLAN)
 
