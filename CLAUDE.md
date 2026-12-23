@@ -213,6 +213,37 @@ feels wrong, and says what felt wrong (`,` slows time down to watch it happen; t
 in the headers), change numbers in a `-Spec` variant, run the oracles, and only then touch
 `buggy.json`. He can also change numbers live with F2, whose Save writes the loaded spec file.
 
+## CI
+
+`.github/workflows/ci.yml` runs on GitHub's Windows machine on **every push to main, every pull request into it, and by
+hand** (`gh workflow run ci --ref <branch>`, how to try a risky change on a pushed branch first). A push that only touches
+`.md` files or `docs/` is skipped. Three jobs side by side, about three minutes in all:
+
+- **Build, Core tests, 1000 seeds**: all four projects, `dotnet test`, and `--generate` over seeds 1-1000 in four lots.
+- **Godot's headless check, 18 oracles**: Godot 4.7.1 downloaded by its checksum, the import, the headless check (red on
+  any `ERROR:`, since Godot exits with 0 whatever a script threw), and `tools/oracles.ps1 -Check`: every oracle's line
+  against `tools/oracles-baseline.txt`, to the letter.
+- **The profile viewer's tests**.
+
+**A change that's meant to move an oracle commits the new baseline with it**, or CI goes red; the diff then says which
+moved. After running the oracles as ever:
+
+```bash
+pwsh tools/oracles.ps1 -Update
+```
+
+**When it's red**: `gh run list --workflow ci --limit 5`, then `gh run view <id> --log-failed`. Whoever pushed the red
+commit fixes it, before anything else goes on main.
+
+- An oracle MOVED: the log has the parts that moved, was and now. Meant: `-Update` and commit. Not meant: it's a bug, and
+  the baseline isn't the thing to change.
+- A Core test, a refused seed, or an `ERROR:`: the same command here shows it.
+- Nothing in the code explains it: look at what GitHub changed on its machine (it dropped `unzip` between the trial and
+  the build), and at whether the download failed. `gh run rerun <id> --failed` runs the red jobs again.
+
+It's Windows because the numbers are: Core's float maths goes through the system's own sin and cos, so on Linux 5 of 1003
+track fingerprints and three oracles come out different (worklog, 2026-12-23).
+
 ## Layout
 
 - `Sandrail.Core/` — no Godot. `Generation/` holds `Hash64`, `GradientNoise`, the `BumpField`, and

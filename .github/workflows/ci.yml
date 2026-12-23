@@ -1,0 +1,131 @@
+# Every check that needs nobody watching, on GitHub's Windows machine. CLAUDE.md, "CI", says what to do when it's red.
+#
+# Windows, not Linux, because it's what the game is played on and Core's float maths goes through the system's own
+# sin and cos: on Linux five of a thousand track fingerprints and three of the oracles come out different, and on
+# GitHub's Windows every oracle is his PC's to the letter (worklog, 2026-12-23).
+name: ci
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A pull request pushed to again drops its older run. Every push to main keeps its own.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  core:
+    name: Build, Core tests, 1000 seeds
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          # 8 is what everything targets and runs on; 11 is the SDK his PC builds with.
+          dotnet-version: |
+            8.0.x
+            11.0.x
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-core-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+      - name: Build all four projects
+        run: dotnet build Sandrail.slnx
+      - name: Core tests
+        run: dotnet test Sandrail.slnx --no-build
+      - name: Generate a track from each of 1000 seeds
+        run: |
+          dotnet build Sandrail.Bench -c Release
+          # Four lots at once, a process each: one after another they take three minutes. The bench exits with 2 when
+          # Lay refuses a track or a seed finds no route.
+          pids=()
+          for first in 1 251 501 751; do
+            dotnet Sandrail.Bench/bin/Release/net8.0/Sandrail.Bench.dll --generate --first=$first --seeds=250 > "$RUNNER_TEMP/generate-$first.txt" 2>&1 &
+            pids+=($!)
+          done
+          failed=0
+          for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+          for first in 1 251 501 751; do cat "$RUNNER_TEMP/generate-$first.txt"; done
+          exit $failed
+
+  godot:
+    name: Godot's headless check, 18 oracles
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      # Where start.cmd and tools/oracles.ps1 look for it.
+      GODOT: Godot_v4.7.1-stable_mono_win64/Godot_v4.7.1-stable_mono_win64_console.exe
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            11.0.x
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-godot-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+      - id: godot
+        uses: actions/cache@v6
+        with:
+          path: Godot_v4.7.1-stable_mono_win64
+          key: godot-4.7.1-mono-win64
+      - name: Download Godot
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          curl -sSLf --retry 3 -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot/releases/download/4.7.1-stable/Godot_v4.7.1-stable_mono_win64.zip
+          cd "$RUNNER_TEMP"
+          echo "764a089809fb1a6f745686ce9f6d3ca83adce8fb60fb9a4e2324b63baaebaa45  godot.zip" | sha256sum -c
+          # Windows' own tar, which reads zips: the machine's Git Bash has no unzip any more.
+          "$SYSTEMROOT/System32/tar.exe" -xf godot.zip -C "$GITHUB_WORKSPACE"
+      - name: Build the game
+        run: dotnet build Sandrail.Game
+      - name: Import
+        run: |
+          "$GODOT" --log-file "$RUNNER_TEMP/import.log" --path Sandrail.Game --headless --import > "$RUNNER_TEMP/import.txt" 2>&1 || { cat "$RUNNER_TEMP/import.txt"; exit 1; }
+      - name: Headless check
+        run: |
+          "$GODOT" --log-file "$RUNNER_TEMP/check.log" --path Sandrail.Game --headless --quit-after 240 2>&1 | tee "$RUNNER_TEMP/check.txt"
+          # Godot exits with 0 whatever went wrong in a scene or a script, so what it printed is the check.
+          if ! grep -qF "Core linked: Hash64.Mix(0) = 0xE220A8397B1DCDAF" "$RUNNER_TEMP/check.txt"; then
+            echo "::error::The game never got as far as printing its Core linked line."; exit 1
+          fi
+          if grep -q "ERROR:" "$RUNNER_TEMP/check.txt"; then
+            echo "::error::Godot printed an error."; exit 1
+          fi
+      - name: The 18 oracles against the baseline
+        shell: pwsh
+        run: ./tools/oracles.ps1 -Check
+
+  viewer:
+    name: The profile viewer's tests
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: tools/profile-viewer/requirements.txt
+      - run: python -m pip install -r tools/profile-viewer/requirements.txt
+      - run: python -m pytest tools/profile-viewer/tests

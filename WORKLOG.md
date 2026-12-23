@@ -2,6 +2,41 @@
 
 Newest first. What happened and why; findings worth keeping.
 
+## 2026-12-23 — CI, on GitHub
+
+He asked for a CI pipeline, and after a trial run on 30 November picked all three things recommended to him: every check,
+the oracles compared exactly; on pushes to main, on pull requests and by hand; on Windows. `.github/workflows/ci.yml`, three
+jobs side by side, CLAUDE.md's "CI" for what to do when it's red.
+
+- **Why Windows**: the trial ran everything on both. Linux passes every Core test and generates the same 1000 track files
+  to the byte, but **5 of 1003 track fingerprints come out different there** (seeds 49, 79, 210, 354 and 973), and so do
+  three oracles (`lap`, `track`, `ghost`: the shakedown 56.75 against 56.74). Core's `MathF.Sin` and the rest go through
+  the system's own maths library, and the two round differently. Nothing's wrong today, since everyone plays on Windows, but
+  a ghost is filed under its track's fingerprint, so **a player on Linux would now and then have a track of another name**:
+  one to settle before anything's shared between machines. GitHub's Windows gives all 18 oracles as his PC does, to the
+  letter, and that's what makes an exact baseline possible.
+- **The baseline**, `tools/oracles-baseline.txt`, is the 18 lines as `8d42e34` drives them (the same as on 30 November).
+  `tools/oracles.ps1 -Check` compares and prints only the parts of a line that moved (`pieces2`'s is 6,500 letters), and
+  `-Update` writes it, refusing if an oracle had no result. Neither takes `-Spec`. What the script prints without them is
+  as it was, to the byte: the baseline is read in the console's code page to match, not the other way round.
+- **Godot exits with 0 when a script throws**: tried with a throw in `Main._Ready`, exit 0, the Core linked line printed,
+  one `ERROR:` line. So the check looks for `ERROR:` too, and a check done by eye here should.
+- **Shown to go red**: a run with one number of the baseline changed (`settled 0.71 s`) failed on that job alone and named
+  it, and the same commit with the right baseline was green.
+- **`unzip` had gone** from GitHub's machine since the trial, so Godot's zip is opened with Windows' own `tar`.
+
+Times on GitHub, in seconds, over the four runs on the branch:
+
+| | s |
+|---|---|
+| Build all four projects | 19 (packages cached) to 69 |
+| 474 Core tests | 33-52 |
+| 1000 seeds, four lots at once (176 one after another) | 65-109 |
+| **that job, the longest** | **151-241** |
+| the 18 oracles | 44-57 |
+| **the Godot job**, its download 3 | **115** |
+| **the viewer's tests** | **28-34** |
+
 ## 2026-11-30 — Elevated or on raised land (PIECES-PLAN)
 
 His ask: *"when you hold shift and click the piece the land raises to meet the road but if you just plain click the road
