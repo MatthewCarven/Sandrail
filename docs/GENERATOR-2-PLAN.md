@@ -250,11 +250,15 @@ A track takes about 100 ms (nine in ten under 150, the slowest 0.5 s).
 | Steep banks | on four tracks in ten |
 | Dirt or sand | on 28% |
 
-**Driven by the `track` oracle**: seeds 1 to 56 at 70%, **46 clean** (82%; 24 of the first 28, where 20 were asked for), and
-1 to 28 at 80%, 11 clean (version 1: 10 of 14 and 6 of 14). Every loop and corkscrew it came to was driven through, 125 and
-37 of them. A clean run is 1 to 5 minutes, half of them under two. Of the ten at 70% that weren't clean, three came off only at a
-30 m climbing corner, which is flat. Two were traced: seed 12 slid braking and turning in at once, the autodriver's old
-weakness, and seed 14 slid with its wheels light, out of a chicane onto a slope down. The rest aren't traced.
+**Driven by the `track` oracle at 70%: about as hard on the autodriver as version 1**, which had 10 of 14 clean (71%). Seeds 1
+to 56 gave 46 clean (82%), but the last changes were made to suit seeds 1 to 28. **Seeds 57 to 84, which nothing was tuned
+on, gave 20 of 28** (71%), where 20 of 28 were asked for. At 80%, 11 of seeds 1 to 28 (version 1: 6 of 14). On seeds 1 to 56
+every loop and corkscrew it came to was driven through. A clean run is 1 to 5 minutes, half of them under two.
+
+Of the ten of seeds 1 to 56 that weren't clean at 70%, three came off only at a 30 m climbing corner, which is flat. Of
+the eight of 57 to 84, five went wide on a slope down among other places. Two were traced: seed 12 slid braking and
+turning in at once, the autodriver's old weakness, and seed 14 slid with its wheels light, out of a chicane onto a slope
+down. The rest aren't traced.
 
 **What came out differently from the plan:**
 

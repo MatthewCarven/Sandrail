@@ -22,8 +22,10 @@ out differently from the plan are in `docs/GENERATOR-2-PLAN.md`, "As built".
   70% to 24.
 - **Where it still comes off**: of seeds 1 to 56 at 70%, ten weren't clean, three of them only at a 30 m climbing corner,
   which is flat. Two were traced. Seed 12 slid braking and turning in at once, as it always has (2026-11-29); seed 14 slid
-  out of a chicane onto a slope down, its wheels light, 3 s before the climbing corner it stopped on. Left alone: 82% clean
-  is above the target.
+  out of a chicane onto a slope down, its wheels light, 3 s before the climbing corner it stopped on.
+- **Seeds nothing was tuned on came out lower**: 20 of 28 clean at 70% on seeds 57 to 84, against 46 of 56 on seeds 1 to 56.
+  So version 2 is about as hard on the autodriver as version 1 (10 of 14), not easier. Five of those eight went wide on a
+  slope down among other places, so its crest braking (parked) is the thing to try next, not the generator's dials.
 - **The `track` oracle gives a drive 600 seconds**, not 300: two laps of 3 km need up to 285.
 - **The road steps in by a metre a side at a loop or a corkscrew.** I took it for a gap in a picture from above. It's their
   width, 8 m against the road's 10, as since M2.

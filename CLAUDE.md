@@ -170,7 +170,7 @@ tools\profile-viewer\build.cmd
 Game flags, after `--` (or passed to `start.cmd`): `--edit=new` or `--edit=<track id or path>` (the editor, M5, no car and no race; the Esc menu's New track and Edit this track use it; `--edit=new:<seed>` for an empty grid on a seed's ground; `--edit=@editor` is the editor's own track, kept across a test drive), `--drive-from=<column>,<row>[,<level>]` with `--track=` (a test drive from the piece on that tile, the one nearest the level where roads cross, untimed unless it's a sound track's start gate, the file read without refusing it; `--track=@editor` drives the editor's track; M5c), `--seed=<n>` (a generated track on its own ground,
 M3b, with stunts and checkpoints since M3c; since M4a a code too, `--seed=5v1`, and a code from another
 version of the generator drives its file if the game has one, or says why not: the timer, P and `--oracle=track` all work on it; the
-autodriver drives 46 of version 2's seeds 1-56 clean at `--caution=0.7`; the even seeds among 1-10 are circuits, of 2 laps
+autodriver drives 66 of version 2's seeds 1-84 clean at `--caution=0.7`; the even seeds among 1-10 are circuits, of 2 laps
 or, under 1.5 km, 3; `--stunts=` and `--checkpoints=` set the stunt
 stage's dials, and `--stunts=0 --checkpoints=0` is the route as it was before M3c),
 `--terrain=<seed>` (the generated ground alone, M3a), `--ground=test|showroom|bare` (the showroom is every
@@ -491,7 +491,7 @@ on two in three, go on legs where the road stands clear, climb in steep slopes a
 word, with about one more stunt beside it (a hump, a tabletop, a jump, a corkscrew), and dirt or sand on about one in four;
 laps are 1 to 3 km, 2 laps or, under 1.5 km, 3, and sprints 1 to 2.6. It replaces version 1 outright: an old code like `7v1`
 only drives if its file was saved, `5v1` ships still, and **every saved track is the one it was**, its fingerprint too. The
-autodriver is clean on 46 of seeds 1-56 at 70% and 11 of 1-28 at 80%. A dial moved from here is version 3. **G5, his play
+autodriver is clean on 66 of seeds 1-84 at 70% (20 of the 28 nothing was tuned on) and 11 of 1-28 at 80%. A dial moved from here is version 3. **G5, his play
 on it, is next.**
 **Elevated or on raised land is built** (2026-11-30, his ask, PIECES-PLAN's section of that name): in the editor a plain
 click (Enter, Space) lays a piece on legs, a 0.5 m deck as a crossing's, where it stands clear of the ground (its road's
