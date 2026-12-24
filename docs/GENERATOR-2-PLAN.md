@@ -239,26 +239,33 @@ landing at the end, so a version 2 code never means two tracks.
 
 **1000 seeds**: none refused by `Lay`, none without a track; a loop on every one, a checkpoint between the two roads of
 every crossing, and no stunt the estimate wouldn't approve on the finished road (the bench asks all of it now, so CI does).
-A track takes about 100 ms (nine in ten under 150, the slowest 0.5 s).
+A track takes about 110 ms (nine in ten under 160, the slowest about 1 s, four benches running at once).
 
 | | |
 |---|---|
 | Length | sprints 1.2 to 2.6 km, half of them over 2.1; laps 1.1 to 3.0, half over 2.2 |
 | Crossings | on two tracks in three; about half of them two levels apart, the rest three or four |
-| Stunts | two on a middling track; besides the loop, a hump on half, a corkscrew on 31%, a short jump on 26%, a tabletop on 18%, a long jump on 4%; only the loop on 21% |
-| On legs | 8 to 9% of pieces |
+| Stunts | two on a middling track; besides the loop, a hump on half, a corkscrew on 30%, a short jump on 26%, a tabletop on 18%, a long jump on 3%; only the loop on 21% |
+| On legs | 9% of pieces |
 | Steep banks | on four tracks in ten |
-| Dirt or sand | on 28% |
+| Dirt or sand | on 29% |
 
-**Driven by the `track` oracle at 70%: about as hard on the autodriver as version 1**, which had 10 of 14 clean (71%). Seeds 1
-to 56 gave 46 clean (82%), but the last changes were made to suit seeds 1 to 28. **Seeds 57 to 84, which nothing was tuned
-on, gave 20 of 28** (71%), where 20 of 28 were asked for. At 80%, 11 of seeds 1 to 28 (version 1: 6 of 14). On seeds 1 to 56
-every loop and corkscrew it came to was driven through. A clean run is 1 to 5 minutes, half of them under two.
+**Driven by the `track` oracle at 70%**, a clean run being the same as in fact 5:
 
-Of the ten of seeds 1 to 56 that weren't clean at 70%, three came off only at a 30 m climbing corner, which is flat. Of
-the eight of 57 to 84, five went wide on a slope down among other places. Two were traced: seed 12 slid braking and
-turning in at once, the autodriver's old weakness, and seed 14 slid with its wheels light, out of a chicane onto a slope
-down. The rest aren't traced.
+| Seeds | Clean | |
+|---|---|---|
+| 1 to 56 | 47 of 56 | the last changes were made looking at these |
+| 57 to 112 | 40 of 56 | how risky a slope down by a bend is was measured on these too |
+| 113 to 140 | **22 of 28** (79%) | nothing was tuned on them; 20 of 28 were asked for |
+| Version 1, 1 to 14 | 10 of 14 (71%) | |
+
+At 80%, 13 of seeds 1 to 28 (version 1: 6 of 14). So it's about as hard on the autodriver as version 1. On seeds 1 to 112
+every loop and corkscrew it came to was driven through, and a clean run is 1 to 5 minutes, half of them under two.
+
+**Getting back on the road**: over 200 tracks, 3.5% of the roadside of raised land is steeper than the 25° bank, against
+4.3% for version 1, about 30 m a track on both, nearly all in short stretches. Another 8% of the roadside is on legs, where
+a car falls (decision 4). The tallest banks now stand at crossings and at the ends of legs, where they stop short for the
+road below, so the `bank` oracle, which tries a track's three tallest, sticks on 7 of 48 on land (version 1: none of 75).
 
 **What came out differently from the plan:**
 
@@ -266,8 +273,9 @@ down. The rest aren't traced.
   got past 58% of tracks however heavy it was, since some walks don't come near their own road.
 - **The steep bank only goes between straights or slopes.** Three of the first 28 tracks had steep corners back to back,
   and the autodriver left the road on all three where one bank rolls into the next.
-- **A slope down that runs straight into a bend costs more**, 8 m of earth a level, so the level chooser leaves a straight
-  at its foot when it can.
+- **A slope down with a bend close by costs more**: 30 m of earth a level for each bend right before it, right after it or
+  a tile after it. Per time driven, such a slope was near a failure 3 to 5 times in 100, and one with two pieces of straight
+  road after it 0.6, as an ordinary corner is. It takes away a quarter of them; the walk often leaves no room to do better.
 - **Five straights are a move too**, or the jumps nearly vanished: a short jump was on 14% of tracks without it.
 - **The corkscrew's place is a move**, like the loop's.
 

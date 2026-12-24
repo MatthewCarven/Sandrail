@@ -49,10 +49,14 @@ internal static class Levels
     private const float ClimbCost = 10.0f;
 
     /// <summary>
-    /// What a way down that runs straight into a bend costs more than one with a straight after it, metres of earth, for each
-    /// level it falls: the car has to brake downhill for it, where it has the least to brake with.
+    /// What a way down costs for each bend close to it, metres of earth for each level it falls: one right before it, right
+    /// after it, or a tile after it. The car is light over the crest, and has to brake downhill for what comes next.
     /// </summary>
-    private const float DownIntoBendCost = 8.0f;
+    /// <remarks>
+    /// Over 112 seeds driven at 70% (2026-12-24), a way down with two pieces of straight road after it was near a failure 0.6
+    /// times in 100, as an ordinary corner is, and one with a bend in any of the three places 3 to 5 times.
+    /// </remarks>
+    private const float DownByBendCost = 30.0f;
 
     /// <summary>The most crossings whose first level is carried at once.</summary>
     private const int MostOpen = 2;
@@ -276,11 +280,12 @@ internal static class Levels
     internal static Way[][] Ways(List<Placement> plan, HashSet<int> crosses)
     {
         bool Plain(int k) => k < plan.Count && plan[k].Piece == "base:straight" && !crosses.Contains(k);
+        bool Bend(int k) => k >= 0 && k < plan.Count && plan[k].Piece is not ("base:straight" or "base:start" or "base:start-finish" or "base:finish");
         var ways = new Way[plan.Count][];
         for (int k = 0; k < plan.Count; k++)
         {
             var here = new List<Way> { new(plan[k].Piece, 0, 1, 0.0f) };
-            float Down(int after, int levels) => after < plan.Count && plan[after].Piece != "base:straight" ? DownIntoBendCost * levels : 0.0f;
+            float Down(int after, int levels) => DownByBendCost * levels * ((Bend(k - 1) ? 1 : 0) + (Bend(after) ? 1 : 0) + (!Bend(after) && Bend(after + 1) ? 1 : 0));
             if (Plain(k) && Plain(k + 1))
             {
                 here.Add(new Way("base:slope-up", 1, 2, 0.0f));

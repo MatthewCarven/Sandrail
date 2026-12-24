@@ -136,7 +136,7 @@ public class TrackCodeTests
             // Until version 2: 1:463f625b 2:2aeb9450 3:b67c20b9 4:d68ba10b 5:bd4fad82 6:c9a3f588 7:de5fda41 8:d6b9cef6
             // 9:f8c18769 10:53091aec.
             // Version 2, 2026-12-24 (GENERATOR-2-PLAN): crossings, legs, climbs and a loop on every track.
-            [2] = "1:ae6ae824 2:3aae751d 3:1172c15e 4:b50f3237 5:cd02287e 6:49a14ace 7:b5d0586e 8:88653444 9:bb51de1e 10:64df2179",
+            [2] = "1:fd8b9419 2:3aae751d 3:1172c15e 4:b50f3237 5:039c990c 6:e070c8a7 7:f3b0b64d 8:b57d4512 9:c9405dc9 10:64df2179",
         };
 
         string now = string.Join(" ", Enumerable.Range(1, 10).Select(s =>
