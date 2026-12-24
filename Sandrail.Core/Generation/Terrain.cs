@@ -16,6 +16,9 @@ public static class GenStage
     /// <summary>Whether a seed is a sprint or a circuit (M3g); fact 7's seeds were worked out with this one.</summary>
     public const ulong Kind = 0x7E44A1_0005UL;
 
+    /// <summary>Where the road is dirt or sand (GENERATOR-2-PLAN decision 5).</summary>
+    public const ulong Surfaces = 0x7E44A1_0006UL;
+
     /// <summary>The seed a stage works from, from the track's seed.</summary>
     public static ulong Seed(ulong seed, ulong stage) => Hash64.Mix(seed ^ stage);
 }

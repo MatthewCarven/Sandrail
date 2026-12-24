@@ -31,10 +31,10 @@ public class BanksTests
     }
 
     /// <summary>A right-hand banked 30 m corner going north from (10, 20), and the piece joined after it.</summary>
-    private static LaidTrack Pair(string second, bool mirrored = false, bool holdBanks = true)
+    private static LaidTrack Pair(string second, bool mirrored = false)
     {
         TrackPiece first = P("corner-30-banked", 10, 20);
-        return Of(first, After(first, second, mirrored)).Lay(Catalogue.Value, holdBanks);
+        return Of(first, After(first, second, mirrored)).Lay(Catalogue.Value);
     }
 
     private static Frame End(PlacedPiece p) => p.Road().End;
@@ -161,7 +161,8 @@ public class BanksTests
         Tile joint = Placed(first).Out.Tile;
         Track track = Of(first, After(first, "corner-30-banked"), P("straight", joint.Column, joint.Row, level: 3));
 
-        Assert.DoesNotContain(track.Lay(Catalogue.Value, holdBanks: false).Problems, p => p.Contains("crosses over", StringComparison.Ordinal));
+        Track eased = Of(first, After(first, "corner-30-banked", mirrored: true), P("straight", joint.Column, joint.Row, level: 3));
+        Assert.DoesNotContain(eased.Lay(Catalogue.Value).Problems, p => p.Contains("crosses over", StringComparison.Ordinal));
         Assert.Contains(track.Lay(Catalogue.Value).Problems, p => p.Contains("crosses over", StringComparison.Ordinal));
     }
 
@@ -184,16 +185,16 @@ public class BanksTests
     }
 
     /// <summary>
-    /// The generator chooses its stunts on flat joints (fact 8), so asked for them flat a generated track holds nothing;
-    /// laid as it's driven, seed 1's two joints hold.
+    /// A generated track holds its joints as any other does: the first of seeds 1 to 30 to have one says so both ways.
     /// </summary>
     [Fact]
-    public void AGeneratedTrackHoldsItsJointsOnlyWhereItsDriven()
+    public void AGeneratedTrackHoldsItsJoints()
     {
-        Generated one = TrackGenerator.Generate(1UL, new GenSettings(), Catalogue.Value);
-        Assert.NotEmpty(one.Track.HeldBanks(Catalogue.Value));
-        Assert.Contains(one.Track.Lay(Catalogue.Value).Placed, p => p.HoldsBankIn);
-        Assert.DoesNotContain(one.Track.Lay(Catalogue.Value, holdBanks: false).Placed, p => p.HoldsBankIn || p.HoldsBankOut);
+        Track held = Enumerable.Range(1, 30)
+            .Select(s => TrackGenerator.Generate((ulong)s, new GenSettings(), Catalogue.Value).Track)
+            .First(t => t.HeldBanks(Catalogue.Value).Count > 0);
+        Assert.Contains(held.Lay(Catalogue.Value).Placed, p => p.HoldsBankIn);
+        Assert.Contains(held.Lay(Catalogue.Value).Placed, p => p.HoldsBankOut);
     }
 
     /// <summary>A track with no such joint is hashed as it always was: the shakedown's pinned fingerprint, and nothing held.</summary>

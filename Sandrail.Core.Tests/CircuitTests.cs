@@ -45,7 +45,7 @@ public class CircuitTests
         {
             Assert.Empty(laid.Problems);
             Assert.True(made.Stats.Circuit);
-            Assert.Equal(3, made.Track.Laps);
+            Assert.Equal(made.Stats.LengthM < 1500.0f ? 3 : 2, made.Track.Laps);
             Assert.Equal("base:start-finish", laid.Route[0].Def.Id);
 
             // The last piece leads into the line, at its level: the levels came back round (the model, "Levels").
@@ -58,11 +58,13 @@ public class CircuitTests
         }
     }
 
-    /// <summary>Decision 9: a lap is 0.8 to 1.5 km.</summary>
+    /// <summary>GENERATOR-2-PLAN decision 1: a lap is 1 to 3 km, and its seeds use the whole of that rather than closing as soon as they may (fact 4).</summary>
     [Fact]
-    public void ALapIsPointEightToOnePointFiveKilometres()
+    public void ALapIsOneToThreeKilometres()
     {
-        Assert.All(Circuits.Value, c => Assert.InRange(c.Made.Stats.LengthM, 800.0f, 1500.0f));
+        Assert.All(Circuits.Value, c => Assert.InRange(c.Made.Stats.LengthM, 1000.0f, 3000.0f));
+        Assert.Contains(Circuits.Value, c => c.Made.Stats.LengthM < 1500.0f);
+        Assert.Contains(Circuits.Value, c => c.Made.Stats.LengthM > 2300.0f);
     }
 
     /// <summary>The line stands well inside the grid, so the lap has room all round.</summary>
@@ -85,14 +87,17 @@ public class CircuitTests
             TrackGenerator.Generate(4UL, new GenSettings(), Catalogue.Value).Track.Save());
     }
 
-    /// <summary>Format 3: a circuit says its laps, saves and loads the same, and an older format can't carry laps.</summary>
+    /// <summary>
+    /// Format 3: a circuit says its laps, saves and loads the same, and an older format can't carry laps. Its pieces off
+    /// their legs here, which would make it format 4.
+    /// </summary>
     [Fact]
     public void ACircuitIsFormatThreeAndSurvivesASaveAndALoad()
     {
-        Track track = Circuits.Value[0].Made.Track;
+        Track track = OnLand(Circuits.Value[0].Made.Track);
         Assert.Equal(3, track.FormatNeeded);
         string saved = track.Save();
-        Assert.Contains("\"laps\": 3", saved);
+        Assert.Contains($"\"laps\": {track.Laps}", saved);
         Track back = Track.Parse(saved);
         Assert.Equal(saved, back.Save());
         Assert.Empty(back.Lay(Catalogue.Value).Problems);
@@ -101,11 +106,13 @@ public class CircuitTests
         Assert.Throws<InvalidDataException>(() => Track.Parse(saved.Replace("\"format\": 3", $"\"format\": {Track.CurrentFormat + 1}")));
     }
 
+    private static Track OnLand(Track track) => track with { Format = 3, Pieces = track.Pieces.Select(p => p with { Elevated = false }).ToArray() };
+
     /// <summary>A sprint can't have a start-finish line, and a circuit can't have a start or a finish gate.</summary>
     [Fact]
     public void GatesBelongToTheirKind()
     {
-        Track circuit = Circuits.Value[0].Made.Track;
+        Track circuit = OnLand(Circuits.Value[0].Made.Track);
         Track sprint = circuit with { Laps = 0, Format = 2 };
         Assert.Contains(sprint.Lay(Catalogue.Value).Problems, p => p.Contains("start-finish line, which is for a circuit"));
 
@@ -133,22 +140,23 @@ public class CircuitTests
         (Generated made, LaidTrack laid) = Circuits.Value[0];
         int perLap = laid.GatesPerLap();
         IReadOnlyList<RaceGate> gates = laid.Gates();
-        Assert.Equal(1 + (3 * perLap), gates.Count);
+        int laps = made.Track.Laps;
+        Assert.Equal(1 + (laps * perLap), gates.Count);
         Assert.Equal(made.Stats.Stunts.Checkpoints + 1, perLap);
-        Assert.All(Enumerable.Range(1, 3), lap => Assert.Equal(laid.Route[0].GateFrame, gates[lap * perLap].Frame));
+        Assert.All(Enumerable.Range(1, laps), lap => Assert.Equal(laid.Route[0].GateFrame, gates[lap * perLap].Frame));
         Assert.Equal(GateKind.Start, gates[0].Kind);
         Assert.Equal(GateKind.Finish, gates[^1].Kind);
         Assert.Equal(1, laid.LapOf(1));
         Assert.Equal(1, laid.LapOf(perLap));
         Assert.Equal(2, laid.LapOf(perLap + 1));
-        Assert.Equal(3, laid.LapOf(3 * perLap));
+        Assert.Equal(laps, laid.LapOf(laps * perLap));
 
         CarSpec spec = CarSpec.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "content", "base", "cars", "buggy.json")));
         Assert.True(laid.RouteLine(spec).Closed);
         Assert.True(laid.CentreLine(spec).Closed);
     }
 
-    /// <summary>The race timer runs the laps: three times round the line, the finish the third.</summary>
+    /// <summary>The race timer runs the laps: round the line as many times as the track says, the finish the last.</summary>
     [Fact]
     public void TheTimerCountsTheLaps()
     {
@@ -158,7 +166,7 @@ public class CircuitTests
         timer.Go(0.0);
         double t = 0.0;
         RaceEvent last = default;
-        for (int lap = 0; lap < 3; lap++)
+        for (int lap = 0; lap < laid.Track.Laps; lap++)
         {
             foreach (RaceGate gate in laid.Gates().Skip(1).Take(laid.GatesPerLap()))
             {

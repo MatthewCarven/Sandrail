@@ -173,7 +173,14 @@ public static class Program
             {
                 Turniness = ParseFloat(args, "--turniness=", 1.0f),
                 CircuitShare = ParseFloat(args, "--circuits=", new RouteSettings().CircuitShare),
+                CrossingShare = ParseFloat(args, "--crossing-share=", new RouteSettings().CrossingShare),
+                MostCrossings = (int)ParseFlag(args, "--crossings=", (ulong)new RouteSettings().MostCrossings),
+                CrossingWeight = ParseFloat(args, "--crossing-weight=", new RouteSettings().CrossingWeight),
+                TallShare = ParseFloat(args, "--tall=", new RouteSettings().TallShare),
+                GroundSoftM = ParseFloat(args, "--soft=", new RouteSettings().GroundSoftM),
+                CorkscrewShare = ParseFloat(args, "--corkscrews=", new RouteSettings().CorkscrewShare),
             },
+            Surfaces = new SurfaceSettings { Share = ParseFloat(args, "--surfaces=", new SurfaceSettings().Share) },
             Stunts = new StuntSettings
             {
                 Density = ParseFloat(args, "--stunts=", new StuntSettings().Density),
@@ -188,10 +195,7 @@ public static class Program
         var attempts = new List<int>();
         var backtracks = new List<int>();
         var pieceCounts = new List<int>();
-        var slopes = new List<int>();
-        var banks = new List<int>();
-        var fills = new List<float>();
-        var cuts = new List<float>();
+        var made = new List<GenStats>();
         var kinds = new Dictionary<string, int>();
         var times = new List<double>();
         var stunts = new List<StuntStats>();
@@ -239,10 +243,7 @@ public static class Program
             attempts.Add(g.Stats.Attempts);
             backtracks.Add(g.Stats.Backtracks);
             pieceCounts.Add(g.Track.Pieces.Length);
-            slopes.Add(g.Stats.Slopes);
-            banks.Add(g.Stats.Banked);
-            fills.Add(g.Stats.WorstFillM);
-            cuts.Add(g.Stats.WorstCutM);
+            made.Add(g.Stats);
             stunts.Add(g.Stats.Stunts);
             rocks.Add(g.Rocks.Count);
             foreach (var p in g.Track.Pieces)
@@ -253,10 +254,12 @@ public static class Program
 
             if (seeds <= 5)
             {
-                StuntStats s = g.Stats.Stunts;
-                Console.WriteLine($"  seed {seed}, code {Sandrail.Core.Generation.TrackCode.Of(seed)}, fingerprint {print}: {(g.Stats.Circuit ? $"circuit, {g.Track.Laps} laps of" : "sprint,")} {g.Stats.LengthM:F0} m, {g.Track.Pieces.Length} pieces, {g.Stats.Slopes} slopes, {g.Stats.Banked} banked, "
-                    + $"attempt {g.Stats.Attempts}, {g.Stats.Backtracks} backtracks, worst fill {g.Stats.WorstFillM:F1} m, worst cut {g.Stats.WorstCutM:F1} m; "
-                    + $"stunts {s.ShortJumps} short, {s.LongJumps} long, {s.Loops} loops ({s.TooSlow} too slow, {s.MustBrake} must brake), {s.Checkpoints} checkpoints");
+                GenStats m = g.Stats;
+                StuntStats s = m.Stunts;
+                Console.WriteLine($"  seed {seed}, code {Sandrail.Core.Generation.TrackCode.Of(seed)}, fingerprint {print}: {(m.Circuit ? $"circuit, {g.Track.Laps} laps of" : "sprint,")} {m.LengthM:F0} m, {g.Track.Pieces.Length} pieces, "
+                    + $"{(m.Crossings.Count == 0 ? "no crossings" : $"crossings {string.Join(", ", m.Crossings)} levels apart")}, {m.OnLegs} on legs, {m.Slopes} slopes, {m.SteepSlopes} steep, {m.Climbs} climbing corners, {m.Banked} banked, {m.SteepBanks} steeply, "
+                    + $"attempt {m.Attempts}, {m.Backtracks} backtracks, highest {m.WorstFillM:F1} m, deepest {m.WorstCutM:F1} m; "
+                    + $"stunts {s.Loops} loops, {s.Corkscrews} corkscrews, {s.Humps} humps, {s.Tabletops} tabletops, {s.ShortJumps} short, {s.LongJumps} long ({s.TooSlow} too slow, {s.MustBrake} must brake), {s.Checkpoints} checkpoints, {m.Loose} of dirt or sand");
             }
         }
 
@@ -280,12 +283,22 @@ public static class Program
         Console.WriteLine($"  pieces:             {Spread(pieceCounts.Select(c => (float)c))}");
         Console.WriteLine($"  attempts:           {Spread(attempts.Select(c => (float)c))}");
         Console.WriteLine($"  backtracks:         {Spread(backtracks.Select(c => (float)c))}");
-        Console.WriteLine($"  slopes:             {Spread(slopes.Select(c => (float)c))}");
-        Console.WriteLine($"  banked corners:     {Spread(banks.Select(c => (float)c))}");
-        Console.WriteLine($"  worst fill, m:      {Spread(fills)}");
-        Console.WriteLine($"  worst cut, m:       {Spread(cuts)}");
+        string Share(Func<GenStats, bool> which) => $"{100.0 * made.Count(which) / Math.Max(1, made.Count):F0}%";
+        Console.WriteLine($"  routes thrown away: {made.Sum(m => m.NoRoomToClimb)} with no room to climb to a crossing, {made.Sum(m => m.NoGate)} with none for its checkpoint, {made.Sum(m => m.NoLoop)} with none for the loop");
+        Console.WriteLine($"  crossings a track:  {Spread(made.Select(m => (float)m.Crossings.Count))}   on {Share(m => m.Crossings.Count > 0)} (circuits {(made.Any(m => m.Circuit) ? 100.0 * made.Count(m => m.Circuit && m.Crossings.Count > 0) / made.Count(m => m.Circuit) : 0.0):F0}%)");
+        Console.WriteLine($"  levels apart:       {string.Join(", ", made.SelectMany(m => m.Crossings).GroupBy(l => l).OrderBy(l => l.Key).Select(l => $"{l.Key}: {l.Count()}"))}");
+        Console.WriteLine($"  pieces on legs:     {Spread(made.Select(m => (float)m.OnLegs))}   {100.0 * made.Sum(m => m.OnLegs) / Math.Max(1, pieceCounts.Sum()):F0}% of all");
+        Console.WriteLine($"  slopes:             {Spread(made.Select(m => (float)m.Slopes))}");
+        Console.WriteLine($"  steep slopes:       {Spread(made.Select(m => (float)m.SteepSlopes))}");
+        Console.WriteLine($"  climbing corners:   {Spread(made.Select(m => (float)m.Climbs))}");
+        Console.WriteLine($"  banked corners:     {Spread(made.Select(m => (float)m.Banked))}");
+        Console.WriteLine($"  steep-banked:       {Spread(made.Select(m => (float)m.SteepBanks))}   on {Share(m => m.SteepBanks > 0)}");
+        Console.WriteLine($"  highest road, m:    {Spread(made.Select(m => m.WorstFillM))}");
+        Console.WriteLine($"  deepest road, m:    {Spread(made.Select(m => m.WorstCutM))}");
+        Console.WriteLine($"  dirt or sand:       on {Share(m => m.Loose > 0)}");
         Console.WriteLine($"  stunts a track:     {Spread(stunts.Select(s => (float)s.Placed))}   none on {stunts.Count(s => s.Placed == 0)} tracks");
-        Console.WriteLine($"  by kind, all told:  short jumps {stunts.Sum(s => s.ShortJumps)}, long jumps {stunts.Sum(s => s.LongJumps)}, loops {stunts.Sum(s => s.Loops)}");
+        Console.WriteLine($"  a loop on:          {Share(m => m.Stunts.Loops > 0)}   none on {made.Count(m => m.Stunts.Loops == 0)} tracks");
+        Console.WriteLine($"  other stunts, on:   corkscrew {Share(m => m.Stunts.Corkscrews > 0)}, hump {Share(m => m.Stunts.Humps > 0)}, tabletop {Share(m => m.Stunts.Tabletops > 0)}, short jump {Share(m => m.Stunts.ShortJumps > 0)}, long jump {Share(m => m.Stunts.LongJumps > 0)}; only the loop on {Share(m => m.Stunts.Placed == 1)}");
         Console.WriteLine($"  turned down:        too slow to reach their hint {stunts.Sum(s => s.TooSlow)}, braking through them {stunts.Sum(s => s.MustBrake)}");
         Console.WriteLine($"  checkpoints:        {Spread(stunts.Select(s => (float)s.Checkpoints))}");
         Console.WriteLine($"  rocks:              {Spread(rocks)}");

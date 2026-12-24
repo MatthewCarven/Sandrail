@@ -118,7 +118,7 @@ public class TrackCodeTests
 
     /// <summary>
     /// The generator's version is held to its output (M4-PLAN, "The model"): each version's seeds 1 to 10, as
-    /// fingerprints, pinned and kept. A change that moves any of them fails here until
+    /// fingerprints, pinned, and kept in the notes when the next replaces them. A change that moves any of them fails here until
     /// <see cref="TrackGenerator.Version"/> goes up and the new ones are pinned beside the old, so a code always
     /// means one track. A change to the terrain, the bed or the rocks fails here too: it reaches tracks shipped
     /// and saved as files as well, and wants thinking about before it's pinned.

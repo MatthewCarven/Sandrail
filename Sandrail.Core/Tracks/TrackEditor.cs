@@ -133,11 +133,8 @@ public sealed class TrackEditor
     /// <summary>The laps a circuit starts with when its start-finish line is laid (M3-PLAN decision 8).</summary>
     public const int DefaultLaps = 3;
 
-    /// <summary>
-    /// How far above the bare ground a piece's road must be somewhere along it, metres, for a plain click to lay it
-    /// elevated (PIECES-PLAN, "Elevated or on raised land"): about where a bank under it stops looking like a verge.
-    /// </summary>
-    public const float ElevatedAboveM = 1.5f;
+    /// <summary>How far above the bare ground a piece's road must be somewhere along it, metres, for a plain click to lay it elevated.</summary>
+    public const float ElevatedAboveM = Stacking.ElevatedAboveM;
 
     private Terrain? _bare;
 
@@ -148,56 +145,10 @@ public sealed class TrackEditor
     public Terrain? BareGround => Track.Ground is TrackGround g ? _bare ??= new Terrain(g.Seed, g.Terrain) : null;
 
     /// <summary>
-    /// Whether a placement stands clear of the ground (PIECES-PLAN, "Elevated or on raised land"): somewhere along it,
-    /// the lowest of its road's middle and edges is more than <see cref="ElevatedAboveM"/> above the bare ground under
-    /// each, so a banked corner's raised edge or a road across a hillside doesn't count. A piece that meets the ground,
-    /// its way in or out no more than that above the ground there (on the plain, at level 0), never does: a hump or a jump
-    /// on the ground stands on it, and a slope up from it or down to it is earth, as an overpass's ramps are. A loop or a
-    /// corkscrew never does either: it stands on a pad of its own.
+    /// Whether a placement stands clear of the bare ground (<see cref="Stacking.StandsClear"/>), so a plain click lays it on
+    /// legs: the rule the generator lays its roads by too, since its version 2.
     /// </summary>
-    public bool StandsClear(Placement p)
-    {
-        if (_catalogue.Find(p.Piece) is not PieceDef def || Stacking.Loops(def))
-        {
-            return false;
-        }
-
-        Terrain? ground = BareGround;
-        var placed = new PlacedPiece(def, p);
-        if (Above(placed.In) <= ElevatedAboveM || Above(placed.Out) <= ElevatedAboveM)
-        {
-            return false;
-        }
-
-        float half = def.WidthM / 2.0f;
-        foreach (ICentreline line in placed.Road().Pieces)
-        {
-            int steps = Math.Max(1, (int)MathF.Ceiling(line.Length));
-            for (int k = 0; k <= steps; k++)
-            {
-                Frame f = line.FrameAt(line.Length * k / steps);
-                float lowest = float.PositiveInfinity;
-                foreach (System.Numerics.Vector3 at in (ReadOnlySpan<System.Numerics.Vector3>)[f.Position, f.Across(-half, 0.0f), f.Across(half, 0.0f)])
-                {
-                    lowest = MathF.Min(lowest, at.Y - (ground?.HeightAt(at.X, at.Z) ?? 0.0f));
-                }
-
-                if (lowest > ElevatedAboveM)
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-
-        // How high a way in or out is over the bare ground at its edge's middle.
-        float Above(WorldConnector end)
-        {
-            System.Numerics.Vector3 at = TrackGrid.EdgeMiddle(end.Tile, end.Facing, end.Level);
-            return at.Y - (ground?.HeightAt(at.X, at.Z) ?? 0.0f);
-        }
-    }
+    public bool StandsClear(Placement p) => _catalogue.Find(p.Piece) is PieceDef def && Stacking.StandsClear(new PlacedPiece(def, p), BareGround);
 
     /// <summary>
     /// Whether a piece laid by a click goes on legs (his ask, 2026-11-30): a plain click lays it elevated if it stands

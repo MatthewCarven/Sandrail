@@ -74,6 +74,7 @@ public static class Showroom
         "base:hump", "base:tabletop",
         "base:straight-dirt", "base:straight-sand", "base:corner-50-steep",
         "base:corner-30-up", "base:corner-30-down", "base:corner-50-up", "base:corner-50-down", "base:corkscrew",
+        "base:s-bend-wide",
     ];
 
     public static ShowroomLayout Lay(PieceCatalogue catalogue)
