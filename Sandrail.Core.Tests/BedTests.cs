@@ -24,11 +24,12 @@ public class BedTests
     /// <summary>
     /// Points along the route's ordinary road: its middle and both edges, every few metres, with which way is
     /// out from each edge. Stunts are left out (M3c): a jump's ramps end in a step down to the gap, and a
-    /// loop's road is in the air; <see cref="AJumpsGapAndALoopsPadAreAtTheirFoot"/> checks the ground there.
+    /// loop's road is in the air; <see cref="AJumpsGapAndALoopsPadAreAtTheirFoot"/> checks the ground there. So is road on
+    /// legs, a crossing's deck or any other (generator version 2), which the ground is left alone under.
     /// </summary>
     private static IEnumerable<(Vector3 Middle, Vector3 Left, Vector3 Right, Vector3 Out)> Along(LaidTrack track, float step)
     {
-        foreach (PlacedPiece piece in track.Route.Where(p => !TrackRacing.IsStunt(p.Def)))
+        foreach (PlacedPiece piece in track.Route.Where(p => !TrackRacing.IsStunt(p.Def) && !p.Pillars))
         {
             float half = piece.Def.WidthM / 2.0f;
             foreach (ICentreline c in piece.Road().Pieces)

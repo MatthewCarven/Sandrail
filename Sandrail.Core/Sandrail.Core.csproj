@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Sandrail.Core.Tests" />
+    <InternalsVisibleTo Include="Sandrail.Bench" />
   </ItemGroup>
 
 </Project>

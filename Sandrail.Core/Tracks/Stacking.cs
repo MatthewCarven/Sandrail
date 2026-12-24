@@ -1,4 +1,5 @@
 using System.Numerics;
+using Sandrail.Core.Generation;
 using Sandrail.Core.Pieces;
 
 namespace Sandrail.Core.Tracks;
@@ -62,6 +63,12 @@ public static class Stacking
     /// <summary>How close a leg may stand to the edge of a road below it before it's left out and the deck spans over.</summary>
     public const float LegClearM = 1.0f;
 
+    /// <summary>
+    /// How far above the bare ground a piece's road must be somewhere along it, metres, to go on legs rather than raised
+    /// land (PIECES-PLAN, "Elevated or on raised land"): about where a bank under it stops looking like a verge.
+    /// </summary>
+    public const float ElevatedAboveM = 1.5f;
+
     /// <summary>How far along a road its height is sampled for a span, metres.</summary>
     private const float SampleM = 1.0f;
 
@@ -114,6 +121,53 @@ public static class Stacking
         bool aUp = sa.LowM > sb.LowM;
         (PlacedPiece upper, TileSpan su, PlacedPiece lower, TileSpan sl) = aUp ? (a, sa, b, sb) : (b, sb, a, sa);
         return new Stack(upper, lower, su.LowM - DeckM - sl.HighM, su.LowM > sl.HighM, Loops(a.Def) || Loops(b.Def));
+    }
+
+    /// <summary>
+    /// Whether a piece stands clear of the ground (PIECES-PLAN, "Elevated or on raised land"): somewhere along it,
+    /// the lowest of its road's middle and edges is more than <see cref="ElevatedAboveM"/> above the bare ground under
+    /// each, so a banked corner's raised edge or a road across a hillside doesn't count. A piece that meets the ground,
+    /// its way in or out no more than that above the ground there (on the plain, at level 0), never does: a hump or a jump
+    /// on the ground stands on it, and a slope up from it or down to it is earth, as an overpass's ramps are. A loop or a
+    /// corkscrew never does either: it stands on a pad of its own.
+    /// </summary>
+    /// <param name="piece">The piece where it's laid.</param>
+    /// <param name="ground">The ground before any bed; null for the plain.</param>
+    public static bool StandsClear(PlacedPiece piece, Terrain? ground)
+    {
+        if (Loops(piece.Def) || Above(piece.In) <= ElevatedAboveM || Above(piece.Out) <= ElevatedAboveM)
+        {
+            return false;
+        }
+
+        float half = piece.Def.WidthM / 2.0f;
+        foreach (ICentreline line in piece.Road().Pieces)
+        {
+            int steps = Math.Max(1, (int)MathF.Ceiling(line.Length / SampleM));
+            for (int k = 0; k <= steps; k++)
+            {
+                Frame f = line.FrameAt(line.Length * k / steps);
+                float lowest = float.PositiveInfinity;
+                foreach (Vector3 at in (ReadOnlySpan<Vector3>)[f.Position, f.Across(-half, 0.0f), f.Across(half, 0.0f)])
+                {
+                    lowest = MathF.Min(lowest, at.Y - (ground?.HeightAt(at.X, at.Z) ?? 0.0f));
+                }
+
+                if (lowest > ElevatedAboveM)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+
+        // How high a way in or out is over the bare ground at its edge's middle.
+        float Above(WorldConnector end)
+        {
+            Vector3 at = TrackGrid.EdgeMiddle(end.Tile, end.Facing, end.Level);
+            return at.Y - (ground?.HeightAt(at.X, at.Z) ?? 0.0f);
+        }
     }
 
     /// <summary>

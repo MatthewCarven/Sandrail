@@ -254,17 +254,13 @@ public sealed record Track
     /// track is unsound, in words, and its route from the start to the finish.
     /// </summary>
     /// <param name="catalogue">What its pieces are.</param>
-    /// <param name="holdBanks">
-    /// Whether banked corners joined turning the same way keep their bank through the joint (BANKS-PLAN), as every track
-    /// is driven. Only the generator asks for them flat, so its stunts are chosen on the road they always were (fact 8).
-    /// </param>
-    public LaidTrack Lay(PieceCatalogue catalogue, bool holdBanks = true) => new TrackLayer(this, catalogue, holdBanks).Lay();
+    public LaidTrack Lay(PieceCatalogue catalogue) => new TrackLayer(this, catalogue).Lay();
 
     /// <summary>
     /// Which placements hold their bank at a joint, by their index in the file, and at which end (BANKS-PLAN): what
     /// <see cref="Lay"/> works out, without the rest of laying it. Empty on a track with no such joint.
     /// </summary>
-    public IReadOnlyList<(int Piece, bool In, bool Out)> HeldBanks(PieceCatalogue catalogue) => new TrackLayer(this, catalogue, true).Held();
+    public IReadOnlyList<(int Piece, bool In, bool Out)> HeldBanks(PieceCatalogue catalogue) => new TrackLayer(this, catalogue).Held();
 
     private static string Quote(string text) => JsonSerializer.Serialize(text, TextOptions);
 
@@ -331,7 +327,7 @@ public sealed class LaidTrack(Track track, IReadOnlyList<PlacedPiece> placed, IR
 }
 
 /// <summary>The validation, written out one rule at a time (M2-PLAN, "The model": a track's refusals).</summary>
-internal sealed class TrackLayer(Track track, PieceCatalogue catalogue, bool holdBanks)
+internal sealed class TrackLayer(Track track, PieceCatalogue catalogue)
 {
     private readonly List<string> _problems = new();
     private readonly List<PlacedPiece> _placed = new();
@@ -557,11 +553,6 @@ internal sealed class TrackLayer(Track track, PieceCatalogue catalogue, bool hol
     /// </summary>
     private void Hold()
     {
-        if (!holdBanks)
-        {
-            return;
-        }
-
         // Each way in, by its tile, the way into the piece across its edge, and its level; the first where two clash.
         var entered = new Dictionary<(Tile, Compass, int), int>();
         for (int k = 0; k < _placed.Count; k++)

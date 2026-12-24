@@ -23,6 +23,12 @@ namespace Sandrail.Game.Oracles;
 /// </remarks>
 public partial class Oracle
 {
+    /// <summary>
+    /// How long a drive may take, game seconds. Two laps of 3 km at 70% take about four and a half minutes, and three of his
+    /// longest, 4 km, about nine (it was 300 until generator version 2).
+    /// </summary>
+    private const float TrackLimitS = 600.0f;
+
     public const string TrackDrive = "track";
 
     /// <summary>The track the track oracle drives; null elsewhere.</summary>
@@ -180,9 +186,9 @@ public partial class Oracle
         {
             FinishTrack(track, $"DIDN'T FINISH: stuck for {StuckSeconds:F0} s {Where(track, piece, along)}", timer);
         }
-        else if (Time > 300.0f)
+        else if (Time > TrackLimitS)
         {
-            FinishTrack(track, $"DIDN'T FINISH in 300 s: {Where(track, piece, along)}", timer);
+            FinishTrack(track, $"DIDN'T FINISH in {TrackLimitS:F0} s: {Where(track, piece, along)}", timer);
         }
     }
 
