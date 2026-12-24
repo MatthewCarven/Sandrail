@@ -190,6 +190,12 @@ public static class Program
         };
 
         int refused = 0;
+
+        // What version 2 promises of every track (GENERATOR-2-PLAN), asked of the finished one, its dirt and sand laid.
+        int slow = 0;
+        int ungated = 0;
+        int loopless = 0;
+        string? firstBroken = null;
         int failed = 0;
         var lengths = new List<float>();
         var attempts = new List<int>();
@@ -238,6 +244,23 @@ public static class Program
                 refused++;
                 firstRefusal ??= $"seed {seed}: {string.Join("; ", laid.Problems.Take(3))}";
             }
+            else
+            {
+                // The steep bank's hint isn't a stunt's: a corner taken slower than it only holds the better.
+                var speeds = new RouteEstimate(laid);
+                int slowHere = Enumerable.Range(0, laid.Route.Count).Count(k => laid.Route[k].Def.SpeedKmh is not null
+                    && laid.Route[k].Def.Id != "base:corner-50-steep" && !speeds.Judge(k).Approved);
+                int ungatedHere = settings.Stunts.CheckpointEveryM <= 0.0f ? 0 : Crossing.Of(laid.Route.Select(p => p.Placement).ToList(), catalogue)
+                    .Count(c => !Enumerable.Range(c.First + 1, c.Second - c.First - 1).Any(k => laid.Route[k].Def.Gate == Sandrail.Core.Tracks.GateKind.Checkpoint));
+                int looplessHere = settings.Stunts.Density > 0.0f && laid.Route.Count(p => p.Def.Id == "base:loop") != 1 ? 1 : 0;
+                slow += slowHere;
+                ungated += ungatedHere;
+                loopless += looplessHere;
+                if (slowHere + ungatedHere + looplessHere > 0)
+                {
+                    firstBroken ??= $"seed {seed}: {slowHere} stunts, {ungatedHere} crossings, {looplessHere} loops";
+                }
+            }
 
             (g.Stats.Circuit ? laps : lengths).Add(g.Stats.LengthM);
             attempts.Add(g.Stats.Attempts);
@@ -271,6 +294,7 @@ public static class Program
 
         Console.WriteLine($"generate  version {TrackGenerator.Version}  seeds {first} to {first + (ulong)seeds - 1}  turniness {settings.Route.Turniness}  circuit share {settings.Route.CircuitShare}  stunt density {settings.Stunts.Density}  checkpoints every {settings.Stunts.CheckpointEveryM} m");
         Console.WriteLine($"  refused by Lay: {refused} (must be 0)   no route found: {failed}{(firstRefusal is null ? string.Empty : $"   first: {firstRefusal}")}");
+        Console.WriteLine($"  stunts the car's too slow for: {slow}   crossings with no checkpoint between: {ungated}   tracks without one loop: {loopless}   (all must be 0){(firstBroken is null ? string.Empty : $"   first: {firstBroken}")}");
         Console.WriteLine($"  time a track, ms:   {Spread(times.Select(t => (float)t))}");
         Console.WriteLine($"  fingerprint, ms:    {Spread(printTimes.Select(t => (float)t))}");
         if (saveTo is not null)
@@ -303,7 +327,7 @@ public static class Program
         Console.WriteLine($"  checkpoints:        {Spread(stunts.Select(s => (float)s.Checkpoints))}");
         Console.WriteLine($"  rocks:              {Spread(rocks)}");
         Console.WriteLine($"  pieces by kind:     {string.Join(", ", kinds.OrderByDescending(k => k.Value).Select(k => $"{k.Key} {k.Value}"))}");
-        return refused == 0 && failed == 0 ? 0 : 2;
+        return refused == 0 && failed == 0 && slow == 0 && ungated == 0 && loopless == 0 ? 0 : 2;
     }
 
     /// <summary>

@@ -48,6 +48,12 @@ internal static class Levels
     /// <summary>What a corner that climbs costs over its level twin, metres of earth: it can't be banked.</summary>
     private const float ClimbCost = 10.0f;
 
+    /// <summary>
+    /// What a way down that runs straight into a bend costs more than one with a straight after it, metres of earth, for each
+    /// level it falls: the car has to brake downhill for it, where it has the least to brake with.
+    /// </summary>
+    private const float DownIntoBendCost = 8.0f;
+
     /// <summary>The most crossings whose first level is carried at once.</summary>
     private const int MostOpen = 2;
 
@@ -274,14 +280,15 @@ internal static class Levels
         for (int k = 0; k < plan.Count; k++)
         {
             var here = new List<Way> { new(plan[k].Piece, 0, 1, 0.0f) };
+            float Down(int after, int levels) => after < plan.Count && plan[after].Piece != "base:straight" ? DownIntoBendCost * levels : 0.0f;
             if (Plain(k) && Plain(k + 1))
             {
                 here.Add(new Way("base:slope-up", 1, 2, 0.0f));
-                here.Add(new Way("base:slope-down", -1, 2, 0.0f));
+                here.Add(new Way("base:slope-down", -1, 2, Down(k + 2, 1)));
                 if (Plain(k + 2))
                 {
                     here.Add(new Way("base:slope-up-steep", 2, 3, 0.0f));
-                    here.Add(new Way("base:slope-down-steep", -2, 3, 0.0f));
+                    here.Add(new Way("base:slope-down-steep", -2, 3, Down(k + 3, 2)));
                 }
             }
 

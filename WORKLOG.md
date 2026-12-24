@@ -2,6 +2,32 @@
 
 Newest first. What happened and why; findings worth keeping.
 
+## 2026-12-24 — Generator version 2, built
+
+*"Yes, build it"*, with all five decisions as recommended. Tracks from a seed now cross over themselves, run on legs, climb,
+and have a loop on every one. Seeds 1 to 10 are pinned under version 2; version 1's code is gone. The figures and what came
+out differently from the plan are in `docs/GENERATOR-2-PLAN.md`, "As built".
+
+- **Nothing of his moved.** All 26 of his saved tracks and the game's three have the fingerprints they had, line for line,
+  from a scratch copy, before and after. `gen-5v1.json` still ships, so `5v1` still drives his favourite. A version 1 code
+  with no file (`7v1`) says it was made by version 1, and that `7v2` is a different track.
+- **Oracles**: sixteen unchanged to the letter. `bank` drives seed 1, now another track (5.4 m bank, on the road in 5.1 s),
+  and `pieces2` has the wide S-bend's four trials after the 92 it had: held at 70 to 85 km/h, at most 2.1 m off its middle.
+- **One new piece, the wide S-bend** (`base:s-bend-wide`, 3 × 5), whose footprint and way out are the corkscrew's, so one can
+  be swapped for the other. It's in the editor and the showroom too.
+- **The bench asks for version 2's promises** and fails without them: one loop, a checkpoint between every crossing's roads,
+  and no stunt the car's too slow for on the finished road, dirt and sand included. None in 1000.
+- **Steep corners back to back threw the autodriver off** on all three of the first 28 tracks that had them, so a steep bank
+  now needs a straight or a slope on both sides. That, and a dearer slope down into a bend, took the 28 from 22 clean at
+  70% to 24.
+- **Where it still comes off**: of seeds 1 to 56 at 70%, ten weren't clean, three of them only at a 30 m climbing corner,
+  which is flat. Two were traced. Seed 12 slid braking and turning in at once, as it always has (2026-11-29); seed 14 slid
+  out of a chicane onto a slope down, its wheels light, 3 s before the climbing corner it stopped on. Left alone: 82% clean
+  is above the target.
+- **The `track` oracle gives a drive 600 seconds**, not 300: two laps of 3 km need up to 285.
+- **The road steps in by a metre a side at a loop or a corkscrew.** I took it for a gap in a picture from above. It's their
+  width, 8 m against the road's 10, as since M2.
+
 ## 2026-12-23 — Generator version 2, planned
 
 Asked whether his pieces are finished and ready for the generator: *"Yes, plan it"*. The plan is `docs/GENERATOR-2-PLAN.md`,

@@ -83,7 +83,7 @@ public sealed record RouteSettings
 
         if (MostCrossings is < 0 or > 6 || !(CrossingWeight > 0.0f && CrossingWeight <= 100.0f))
         {
-            problems.Add($"crossings are up to {MostCrossings}, weighing {CrossingWeight}, and must be up to 0 to 6, weighing above 0 and at most 100");
+            problems.Add($"crossings are up to {MostCrossings}, weighing {CrossingWeight}, and must be 0 to 6, weighing above 0 and at most 100");
         }
 
         if (!(CrossingShare >= 0.0f && CrossingShare <= 1.0f && TallShare >= 0.0f && TallShare <= 1.0f && CorkscrewShare >= 0.0f && CorkscrewShare <= 1.0f))

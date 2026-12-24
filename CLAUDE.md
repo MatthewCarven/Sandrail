@@ -25,7 +25,7 @@ free of Godot. Its generator's `Hash64` and `GradientNoise` are ported here unch
 | [docs/PROFILE-PLAN.md](docs/PROFILE-PLAN.md) | **The car profile, for his tuning (M1e)**: a car driven over a track by the autodriver, a sweep of cautions, one row a run in a CSV per track (time and slowest speed on each piece), his own runs beside them, a garage of cars, and each car's best clean run as a ghost (P4). Eight facts (a run is the same every time and at any speed; about ×10 headless; the autodriver plans from grip, top speed and downforce only, so the clean limit tells cars apart; his working `buggy.json` was a car kept nowhere else, now in his garage), seven decisions (his, all taken 2026-11-24, the sweep from 50% at his word), slices P1–P5. No breeding, at his word. |
 | [docs/PIECES-PLAN.md](docs/PIECES-PLAN.md) | **More pieces, crossings first** (his ask, 2026-11-26): ten facts (a tile holds one piece, which is why he can't go under; two levels clear; clearance measured on the road; a new field on a piece changes every fingerprint; the showroom's order is file names'), the model for crossings (stacking, pillars by themselves, legs), a shortlist of other pieces with their costs, what's pinned, five decisions (his), slices X1-X3 and P1 on, and **elevated or on raised land** (his ask, 2026-11-30: a piece on legs or with the land raised to meet it, chosen when it's laid, format 4; built that day). |
 | [docs/BANKS-PLAN.md](docs/BANKS-PLAN.md) | **Banks through a joint** (his ask, 2026-11-29: *"should two side by side corners have a flat area between them?"*). Two banked corners turning the same way meet flat today. Ten facts (22 of his 45 tracks have such a joint; a held car loses 5 km/h on a 30 m pair and nothing on 50 or 70 m; the autodriver loses 0.8 s a pair; a rule worked out at lay time isn't in the fingerprint; the generator lays its route to choose stunts), the model (`Lay` holds the bank at such joints on every track; the fingerprint reads the held joints; the generator's estimates read them flat), four decisions (his, 2026-11-29: always, on every track, generated ones too; he'll delete his sheets and ghosts), slices B1-B3. **B1 and B2 built 2026-11-29.** |
-| [docs/GENERATOR-2-PLAN.md](docs/GENERATOR-2-PLAN.md) | **Generator version 2** (his word that his pieces are finished, 2026-12-23): the new pieces, crossings and legs on tracks from a seed. Eleven facts (his own six tracks are long circuits that cross over themselves on legs, with no stunts; a crossing ties two places together, so the level chooser must remember the first; the autodriver does as well on it as on version 1, on twice the road; a crossing is a shortcut without a checkpoint on its loop; no gate under a deck; no saved track is lost, since only which pieces a seed lays changes), the model (walk, levels, legs, banks, stunts, checkpoints, surfaces), what's pinned, five decisions (his: **a loop on every track** taken 2026-12-23, "essential driving experience", and the generator isn't to copy how he builds; four waiting), slices G1-G5, all landing on main at once as version 2. **Not built.** |
+| [docs/GENERATOR-2-PLAN.md](docs/GENERATOR-2-PLAN.md) | **Generator version 2, the generator there is** (his word that his pieces are finished, 2026-12-23): the new pieces, crossings and legs on tracks from a seed. Eleven facts (his own six tracks are long circuits that cross over themselves on legs, with no stunts; a crossing ties two places together, so the level chooser must remember the first; the autodriver does as well on it as on version 1, on twice the road; a crossing is a shortcut without a checkpoint on its loop; no gate under a deck; no saved track is lost, since only which pieces a seed lays changes), the model (walk, levels, legs, banks, stunts, checkpoints, surfaces), what's pinned, five decisions (his: **a loop on every track** taken 2026-12-23, "essential driving experience", and the generator isn't to copy how he builds; all five taken), slices G1-G5, and "As built": the figures over 1000 seeds and what came out differently. **G1-G4 built 2026-12-24**, landed on main at once; G5 is his play. |
 | [WORKLOG.md](WORKLOG.md) | What happened and why, newest first. Findings worth keeping live here. |
 
 ## Non-negotiables
@@ -93,12 +93,15 @@ dotnet run --project Sandrail.Bench -c Release -- --generate --seeds=1000
 ```
 
 `--generate` makes a track from each seed and lays it: **any track `Lay` refuses is a generator bug, and
-must be none**. It reports time, length, pieces, attempts, backtracks, slopes, banks, how the road met
+must be none**, and so is a track without one loop, a crossing with no checkpoint between its two roads, or a stunt the car's
+too slow for on the finished road (it exits with 2, so CI goes red). It reports time, length, pieces, attempts, backtracks, slopes, banks, how the road met
 the ground, and stunts by kind with the ones the speed estimate turned down and why, and checkpoints;
 `--first=` starts elsewhere, `--turniness=`, `--stunts=` (density, 0 to 1) and `--checkpoints=` (metres
 apart, 0 for none) and `--circuits=` (the share of circuits, 0 to 1) try the dials, sprints and circuits
-are reported apart, and five seeds or fewer print each with its code and fingerprint (M4a); it times the
-fingerprint, and `--save=<folder>` writes each track's file (how `gen-5v1.json` was made).
+are reported apart, and version 2's dials are `--crossing-share=` (tracks that cross themselves), `--crossings=` (the most on
+one), `--crossing-weight=`, `--tall=` (crossings over two levels), `--corkscrews=`, `--surfaces=` (the share with dirt or
+sand) and `--soft=` (how little the walk minds the ground); five seeds or fewer print each with its code and fingerprint (M4a); it times the
+fingerprint, and `--save=<folder>` writes each track's file (how version 1 made `gen-5v1.json`).
 
 ```bash
 dotnet run --project Sandrail.Bench -c Release -- --fingerprints=<scratch copy of his tracks>
@@ -167,8 +170,8 @@ tools\profile-viewer\build.cmd
 Game flags, after `--` (or passed to `start.cmd`): `--edit=new` or `--edit=<track id or path>` (the editor, M5, no car and no race; the Esc menu's New track and Edit this track use it; `--edit=new:<seed>` for an empty grid on a seed's ground; `--edit=@editor` is the editor's own track, kept across a test drive), `--drive-from=<column>,<row>[,<level>]` with `--track=` (a test drive from the piece on that tile, the one nearest the level where roads cross, untimed unless it's a sound track's start gate, the file read without refusing it; `--track=@editor` drives the editor's track; M5c), `--seed=<n>` (a generated track on its own ground,
 M3b, with stunts and checkpoints since M3c; since M4a a code too, `--seed=5v1`, and a code from another
 version of the generator drives its file if the game has one, or says why not: the timer, P and `--oracle=track` all work on it; the
-autodriver finishes all five test sprints and three of the five test circuits at `--caution=0.7`; since
-M3g the even seeds among 1-10 are circuits of 3 laps; `--stunts=` and `--checkpoints=` set the stunt
+autodriver drives 46 of version 2's seeds 1-56 clean at `--caution=0.7`; the even seeds among 1-10 are circuits, of 2 laps
+or, under 1.5 km, 3; `--stunts=` and `--checkpoints=` set the stunt
 stage's dials, and `--stunts=0 --checkpoints=0` is the route as it was before M3c),
 `--terrain=<seed>` (the generated ground alone, M3a), `--ground=test|showroom|bare` (the showroom is every
 M2 piece on its own with a run-up, a station each; [ and ] step through them), `--track=base:shakedown`
@@ -253,12 +256,14 @@ track fingerprints and three oracles come out different (worklog, 2026-12-23).
   `Bed` (the road's bed: the ground set under it, 25° dirt banks and cuttings either side, so a car that
   leaves the road can climb back; nothing under a crossing's deck, and under an elevated piece only the cutting),
   `Rocks` (scattered off the road from the ground's seed, never on the bed),
-  and `TrackGenerator` (`GenSettings`; the route walked in pieces with backtracking, levels chosen all at
-  once to keep the road out of the ground, banks by a speed estimate; a `Track` with its `Ground`), and
-  `StuntPlanner` (`Stunts.cs`, M3c: jumps and loops swapped in where the route already has their footprint,
-  each approved by `Driving/SpeedEstimate` for a stock car pinned in code; checkpoints every 400 m), and
-  circuits (M3g: `IsCircuit` by `GenStage.Kind`, `RouteWalker.WalkCircuit` out and home with a closing
-  search, levels that come back round, banks on a flying lap), and `TrackCode` (M4a: a seed and the
+  and the generator, version 2 (GENERATOR-2-PLAN): `TrackGenerator` (`GenSettings`, and the stages in order; a `Track` with
+  its `Ground`), `RouteWalker` (the route walked in pieces with backtracking, out and home on a circuit, over its own road
+  where the seed says so, with the loop's place a move of its own), `Levels.cs` (`Levels`, all chosen at once, crossing roads
+  held two levels apart or more; `Banks`, by speed), `Stunts.cs` (`RouteEstimate`, how fast a stock car pinned in code comes
+  to each place on the plan the autodriver drives; `StuntPlanner`: the loop first, on every track, then other stunts where
+  the route has their footprint, steep banks between straights, and checkpoints, one between every crossing's two roads and
+  then every 400 m) and `SurfaceStage` (a stretch of dirt or sand), a road that stands clear going on legs
+  (`Stacking.StandsClear`), and `TrackCode` (M4a: a seed and the
   generator's version, `5v1`; `TrackGenerator.Version`, held to its output by a test that pins seeds 1-10).
   `Cars/` holds `CarSpec`, `Surfaces`, the `Wings` (parts, by ID) and `WheelModel`, the car's laws as
   plain functions, and `RandomCars` (2026-11-26: a car from a seed through `Hash64`, around another car, each number
@@ -280,7 +285,7 @@ track fingerprints and three oracles come out different (worklog, 2026-12-23).
   grid has no room, where the game draws the plain on to meet it: add a new piece's ID to the end of `Added` and to the editor's
   `PaletteOrder`, or `pieces2`'s stations move), `Stacking` (crossings, PIECES-PLAN: when two
   pieces may share a tile, one 4 m clear over the other, measured on the road; the legs under a deck, left out over a
-  road below; `Lay` puts a piece with road under it on pillars, `PlacedPiece.Pillars`, never kept in the file, and a
+  road below; `StandsClear`, where a piece laid by a plain click or by the generator goes on legs; `Lay` puts a piece with road under it on pillars, `PlacedPiece.Pillars`, never kept in the file, and a
   piece the file says is elevated, `PlacedPiece.Elevated`), and `Track` (the
   track file, from `content/base/tracks/`: load, save, `Lay` against the catalogue for its problems and
   its route, start to finish, or on a circuit, format 3 with `laps`, from its start-finish line round to
@@ -288,7 +293,7 @@ track fingerprints and three oracles come out different (worklog, 2026-12-23).
   always was), the `RaceTimer` (gates passed through their arches, in order, with
   splits) and `TrackRacing` (a laid track's gates, and its route as one racing line, stunts down the
   middle at their speed hints), `TrackEditor` (M5a: a track being edited, place, erase, open ends, next, undo, laid after every change; since 2026-11-30
-  the click rule, `StandsClear` over `BareGround`, `ElevatedWhenLaid` and `Switch`), and `TrackFingerprint` (M4a: eight hex digits over what's driven, the
+  the click rule, `Stacking.StandsClear` over `BareGround`, `ElevatedWhenLaid` and `Switch`), and `TrackFingerprint` (M4a: eight hex digits over what's driven, the
   placements, the pieces' shapes, the bedded heights and the rocks; ghosts are filed under it). `Ghosts/` is M4's stream: `Snapshot` (a pose, quantised as the file keeps
   it), `Ghost` (a header line of JSON with the car's spec, then the snapshots deflated; `At(t)` plays it back,
   holding at cuts; since P4 the header can carry the car's name and a profile run's caution), `GhostRecorder` (every 4th tick from the clock's zero to just past the finish) and
@@ -472,7 +477,7 @@ the stock car's springs can't twist with a road that rolls more than about 3.4°
 on two diagonal wheels. It's steered (its walls lean gravity across the road), and the autodriver steers it in the
 road's own plane (`RacingLine.TwistsAt`), the loop held straight as before; clean in `pieces2` at 99 to 137 km/h (hint
 105-125), and the autodriver clean through it both ways at 70 to 90%. That's the list he picked built: **a last play** is
-his, then the new pieces into the generator when he says. The generator stays version 1.
+his. They went into the generator on 2026-12-24, as version 2 (below).
 **Banks through a joint are built** (2026-11-29, `docs/BANKS-PLAN.md`, B1 and B2, his four decisions taken): two banked
 arc corners turning the same way hold their bank where they meet instead of going flat, on every track, generated ones
 too. `Lay` works out `PlacedPiece.HoldsBankIn`/`HoldsBankOut` by connection, the fingerprint folds them in where there
@@ -480,9 +485,14 @@ are any (`Track.HeldBanks`), and the generator's stunt planner lays with `holdBa
 byte for byte as before and the generator stays version 1. 22 of his 45 tracks moved fingerprint, Seed 5 among them, and
 nine of seeds 1-10 were re-pinned; the other 23 tracks and all 18 oracles are unchanged. The autodriver gains 1.4-1.8 s a
 sprint of two pairs, and the 50 m sprint is clean at 90%. He'll delete his sheets and ghosts himself. **B3, his play, is
-next.** **He said his pieces are finished on 2026-12-23, and generator version 2 is planned** (`docs/GENERATOR-2-PLAN.md`,
-a loop on every track at his word, its other four decisions waiting on him, nothing built). Until then they'd stayed out at his word (2026-11-29); when
-they go in, he's happy to lose all his tracks, so a version 2 can replace version 1 outright.
+next.** **He said his pieces are finished on 2026-12-23, and generator version 2 is built** (2026-12-24,
+`docs/GENERATOR-2-PLAN.md`, *"Yes, build it"*, its five decisions as recommended): tracks from a seed cross over themselves
+on two in three, go on legs where the road stands clear, climb in steep slopes and corners, and **every one has a loop**, his
+word, with about one more stunt beside it (a hump, a tabletop, a jump, a corkscrew), and dirt or sand on about one in four;
+laps are 1 to 3 km, 2 laps or, under 1.5 km, 3, and sprints 1 to 2.6. It replaces version 1 outright: an old code like `7v1`
+only drives if its file was saved, `5v1` ships still, and **every saved track is the one it was**, its fingerprint too. The
+autodriver is clean on 46 of seeds 1-56 at 70% and 11 of 1-28 at 80%. A dial moved from here is version 3. **G5, his play
+on it, is next.**
 **Elevated or on raised land is built** (2026-11-30, his ask, PIECES-PLAN's section of that name): in the editor a plain
 click (Enter, Space) lays a piece on legs, a 0.5 m deck as a crossing's, where it stands clear of the ground (its road's
 lowest point across more than 1.5 m over the bare ground somewhere, neither end meeting the ground, which on the plain is

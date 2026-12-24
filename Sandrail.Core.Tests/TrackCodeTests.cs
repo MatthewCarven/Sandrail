@@ -128,12 +128,15 @@ public class TrackCodeTests
     {
         var pinned = new Dictionary<int, string>
         {
-            // As M3 passed, 2026-11-24: 1:0ee16529 2:4a09abdd 3:2d5bd980 4:c834727f 5:0070ecd8 6:1280f63f 7:08cb7713
+            // Version 1. As M3 passed, 2026-11-24: 1:0ee16529 2:4a09abdd 3:2d5bd980 4:c834727f 5:0070ecd8 6:1280f63f 7:08cb7713
             // 8:605be908 9:f8c18769 10:6f10bf9e. Re-pinned 2026-11-29, the generator's files unchanged over 1000 seeds,
             // when banks began to be held through a joint on every track (BANKS-PLAN, fact 9 and decision 3): nine of
             // these are driven with a bank held where two banked corners meet, which the fingerprint reads, so their
             // ghosts and sheets are orphaned, at his word. Seed 9 has no such joint.
-            [1] = "1:463f625b 2:2aeb9450 3:b67c20b9 4:d68ba10b 5:bd4fad82 6:c9a3f588 7:de5fda41 8:d6b9cef6 9:f8c18769 10:53091aec",
+            // Until version 2: 1:463f625b 2:2aeb9450 3:b67c20b9 4:d68ba10b 5:bd4fad82 6:c9a3f588 7:de5fda41 8:d6b9cef6
+            // 9:f8c18769 10:53091aec.
+            // Version 2, 2026-12-24 (GENERATOR-2-PLAN): crossings, legs, climbs and a loop on every track.
+            [2] = "1:ae6ae824 2:3aae751d 3:1172c15e 4:b50f3237 5:cd02287e 6:49a14ace 7:b5d0586e 8:88653444 9:bb51de1e 10:64df2179",
         };
 
         string now = string.Join(" ", Enumerable.Range(1, 10).Select(s =>
