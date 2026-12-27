@@ -270,7 +270,7 @@ track fingerprints and three oracles come out different (worklog, 2026-12-23).
   in the ticked groups within a spread of its own, on its slider's steps, `Tunable.OnStep`). `Pieces/` is
   the road: `Frame`, the centrelines (line, pitch, banked turn, a turn with gradual ends, a turn that climbs, loop, corkscrew), `Chain`, `Profile`, the `Sweep`
   mesher and the `TestGroundLayout`. `Driving/` is the autodriver: `RacingLine` (samples, curvature,
-  bank, each sample's surface grip, two speed plans, `SpeedProfile`, the generator's, and `DrivingProfile`, the
+  bank, each sample's surface grip, two speed plans, `SpeedProfile`, version 1 of the generator's and only the tests' now, and `DrivingProfile`, the generator's and the
   autodriver's since 2026-11-29, braking from the car's real stopping power, and `MinimumCurvature`, the racing line inside
   the wheels' room) and `Autodriver` (a front-axle Stanley tracker with yaw damping and slip guards, wheels straight in a loop and
   steering a corkscrew in its road's own plane, braking as hard as its
@@ -428,7 +428,7 @@ speed"*, and *"a little more cautious about slip when it occurs"*). Measured fir
 was never fooled by top speed (it meets its braking curve at the speed it has built), but it braked at `0.9 × caution` of
 the tyres (0.79 g at 80% for a car that stops at 1.03 g), without the air or the hills, and 0.4 s early with the pedal at
 half. Now its plan, `RacingLine.DrivingProfile`, brakes with 0.9 of the weaker of the brakes and tyres, plus drag and the
-slope, **handed over to turning in proportion** (corners exactly as before; the generator keeps `SpeedProfile`), and it
+slope, **handed over to turning in proportion** (corners exactly as before; the generator kept `SpeedProfile` until version 2), and it
 brakes as hard as its plan from 0.15 s ahead, its error measured from the plan where the car is; the slip guards start at
 6° and 4° (were 8° and 6°), still cut fully at 18° and 16°, and after a slide the throttle comes back over half a second.
 **Every braking-later shape tried was faster at 70% and crashed somewhere at 80%**, since the racing line brakes while
@@ -481,8 +481,8 @@ his. They went into the generator on 2026-12-24, as version 2 (below).
 **Banks through a joint are built** (2026-11-29, `docs/BANKS-PLAN.md`, B1 and B2, his four decisions taken): two banked
 arc corners turning the same way hold their bank where they meet instead of going flat, on every track, generated ones
 too. `Lay` works out `PlacedPiece.HoldsBankIn`/`HoldsBankOut` by connection, the fingerprint folds them in where there
-are any (`Track.HeldBanks`), and the generator's stunt planner lays with `holdBanks: false`, so all 1000 seeds' files are
-byte for byte as before and the generator stays version 1. 22 of his 45 tracks moved fingerprint, Seed 5 among them, and
+are any (`Track.HeldBanks`), and the generator's stunt planner laid with a `holdBanks: false` (gone with version 2), so all 1000 seeds' files were
+byte for byte as before and the generator stayed version 1. 22 of his 45 tracks moved fingerprint, Seed 5 among them, and
 nine of seeds 1-10 were re-pinned; the other 23 tracks and all 18 oracles are unchanged. The autodriver gains 1.4-1.8 s a
 sprint of two pairs, and the 50 m sprint is clean at 90%. He'll delete his sheets and ghosts himself. **B3, his play, is
 next.** **He said his pieces are finished on 2026-12-23, and generator version 2 is built** (2026-12-24,
@@ -499,7 +499,7 @@ click (Enter, Space) lays a piece on legs, a 0.5 m deck as a crossing's, where i
 lowest point across more than 1.5 m over the bare ground somewhere, neither end meeting the ground, which on the plain is
 level 0); **Shift** raises the land to meet it, the bed or earthworks as before; **Shift and a click on a laid road
 switches it**. The track file says `"elevated": true` on such a placement, **format 4**, written only where it's true, so
-every existing track, his fingerprints, seeds 1-10 and the 18 oracles are unchanged; the generator never writes it. The
+every existing track, his fingerprints, seeds 1-10 and the 18 oracles were unchanged; since version 2 the generator writes it too, by the same rule as a plain click. The
 bed only cuts under an elevated piece, so it goes through a hill in a cutting. Across his seed 75757's valley a road laid by
 plain clicks is a viaduct, and with Shift an embankment.
 Slow motion is in too: `,` and `.` (`GameClock`). **The stock car has his

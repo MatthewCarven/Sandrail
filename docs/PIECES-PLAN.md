@@ -387,7 +387,7 @@ Decision 1's switch, taken now, beside pillars by themselves; he agreed to the t
 **The model.** An optional field on a placement in the track file, `"elevated": true`, written only where it's true.
 Absent is today's piece, so **every existing track is the same file, build and fingerprint**. A file with an elevated
 piece is **format 4** (`FormatNeeded`), and an older format with one is refused, as laps are before format 3. The
-generator never writes it, so seeds 1-10 and version 1 stand. `Lay` puts an elevated piece on pillars
+generator doesn't write it, so seeds 1-10 and version 1 stand (version 2 does, since 2026-12-24). `Lay` puts an elevated piece on pillars
 (`PlacedPiece.Pillars`, as a crossing's deck; `PlacedPiece.Elevated` says it was asked for), and refuses one on a loop.
 **The bed** lays no fill under an elevated piece, but **still cuts the ground where it rises above the road**, with the
 usual 25° banks, so an elevated road that runs into a hill goes through a cutting rather than being buried. A crossing's
