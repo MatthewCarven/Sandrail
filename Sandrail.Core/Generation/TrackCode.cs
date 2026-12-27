@@ -37,7 +37,7 @@ public readonly record struct TrackCode(ulong Seed, int Version)
         string t = (text ?? string.Empty).Trim();
         if (t.Length == 0)
         {
-            problem = "Type a seed, a whole number like 5, or a code like 5v1.";
+            problem = $"Type a seed, a whole number like 5, or a code like {Of(5UL)}.";
             return false;
         }
 
@@ -45,7 +45,7 @@ public readonly record struct TrackCode(ulong Seed, int Version)
         string seedPart = v < 0 ? t : t[..v];
         if (!IsDigits(seedPart) || !ulong.TryParse(seedPart, NumberStyles.None, CultureInfo.InvariantCulture, out ulong seed))
         {
-            problem = $"\"{t}\" isn't a seed or a code: a seed is a whole number, 0 or more, and a code is a seed, v and a version, like 5v1.";
+            problem = $"\"{t}\" isn't a seed or a code: a seed is a whole number, 0 or more, and a code is a seed, v and a version, like {Of(5UL)}.";
             return false;
         }
 
@@ -55,7 +55,7 @@ public readonly record struct TrackCode(ulong Seed, int Version)
             string versionPart = t[(v + 1)..];
             if (!IsDigits(versionPart) || !int.TryParse(versionPart, NumberStyles.None, CultureInfo.InvariantCulture, out version) || version < 1)
             {
-                problem = $"\"{t}\" isn't a code: after the v comes the generator's version, a whole number from 1, like 5v1.";
+                problem = $"\"{t}\" isn't a code: after the v comes the generator's version, a whole number from 1, like {Of(5UL)}.";
                 return false;
             }
         }

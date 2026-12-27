@@ -3,7 +3,10 @@
 > Planned 2026-12-23, before any code, at his word that his pieces are finished: *"Yes, plan it"*. Read
 > [M3-PLAN.md](M3-PLAN.md) first (the generator as it is) and [PIECES-PLAN.md](PIECES-PLAN.md)'s model for crossings and
 > "Elevated or on raised land". Figures marked **prototype** come from a scratch version of the walk and the levels,
-> built to find out whether this could be done and not kept. The decisions at the end are his.
+> built to find out whether this could be done and not kept. The decisions at the end are his, all taken as recommended.
+>
+> **Built 2026-12-24**, G1 to G4, at his *"Yes, build it"*. "As built", just before the levers, has the figures and what
+> came out differently from the plan. G5, his play, is next.
 
 The generator makes tracks from the pieces there were at M3. Since then the set has gained steep slopes, 70 m
 corners, U-turns, climbing corners, a steep-banked corner, a hump, a tabletop, a corkscrew, dirt and sand, and two things
@@ -168,8 +171,9 @@ in a stunt's run-up or right before a corner (decision 5).
 
 ## Decisions
 
-Numbered so they can be answered by number; the recommendation is first. That version 2 replaces version 1 outright, with
-no version 1 kept generating beside it, was his word already (2026-11-29).
+**All taken as recommended, 2026-12-24** (*"Yes, build it"*). Numbered so they can be answered by number; the
+recommendation is first. That version 2 replaces version 1 outright, with no version 1 kept generating beside it, was his
+word already (2026-11-29).
 
 1. **Length: laps of 1 to 3 km, and sprints of 1 to 2.5 km.** Three laps where a lap is under 1.5 km and two where it's
    longer, so a circuit is a run of about two to four and a half minutes. Half the seeds stay circuits. The alternatives:
@@ -188,7 +192,8 @@ no version 1 kept generating beside it, was his word already (2026-11-29).
 
 ## G1: the walk and the levels
 
-- **Core:** the moves, crossings, a place for the loop, a length for each seed, the levels as above, legs, and the 70 m corner and U-turn banked.
+- **Core:** the moves, crossings, a place for the loop, a length for each seed, the levels as above, legs, and the 70 m
+  corner and U-turn banked.
 - **Bench:** `--generate` reports crossings, how far apart they are, pieces on legs, climbing corners, and walks thrown away.
 - **Checks:** 1000 seeds, none refused by `Lay` and none without a track; every crossing two levels clear; the levels on
   small routes against a search of every possibility; a median under 200 ms and nine in ten under 600; the same seed twice,
@@ -229,6 +234,52 @@ The walk and the levels come first because everything else goes on the route the
 part there was any doubt about. Stunts and gates next, since a crossing without its checkpoint is a shortcut. The corkscrew
 and surfaces last, being the only slice that needs a new piece and the easiest to leave out if he'd like it sooner. One
 landing at the end, so a version 2 code never means two tracks.
+
+## As built, 2026-12-24
+
+**1000 seeds**: none refused by `Lay`, none without a track; a loop on every one, a checkpoint between the two roads of
+every crossing, and no stunt the estimate wouldn't approve on the finished road (the bench asks all of it now, so CI does).
+A track takes about 110 ms (nine in ten under 160, the slowest about 1 s, four benches running at once).
+
+| | |
+|---|---|
+| Length | sprints 1.2 to 2.6 km, half of them over 2.1; laps 1.1 to 3.0, half over 2.2 |
+| Crossings | on two tracks in three; about half of them two levels apart, the rest three or four |
+| Stunts | two on a middling track; besides the loop, a hump on half, a corkscrew on 30%, a short jump on 26%, a tabletop on 18%, a long jump on 3%; only the loop on 21% |
+| On legs | 9% of pieces |
+| Steep banks | on four tracks in ten |
+| Dirt or sand | on 29% |
+
+**Driven by the `track` oracle at 70%**, a clean run being the same as in fact 5:
+
+| Seeds | Clean | |
+|---|---|---|
+| 1 to 56 | 47 of 56 | the last changes were made looking at these |
+| 57 to 112 | 40 of 56 | how risky a slope down by a bend is was measured on these too |
+| 113 to 140 | **22 of 28** (79%) | nothing was tuned on them; 20 of 28 were asked for |
+| Version 1, 1 to 14 | 10 of 14 (71%) | |
+
+At 80%, 13 of seeds 1 to 28 (version 1: 6 of 14). So it's about as hard on the autodriver as version 1. On seeds 1 to 112
+every loop and corkscrew it came to was driven through, and a clean run is 1 to 5 minutes, half of them under two.
+
+**Getting back on the road**: over 200 tracks, 3.5% of the roadside of raised land is steeper than the 25° bank, against
+4.3% for version 1, about 30 m a track on both, nearly all in short stretches. Another 8% of the roadside is on legs, where
+a car falls (decision 4). The tallest banks now stand at crossings and at the ends of legs, where they stop short for the
+road below, so the `bank` oracle, which tries a track's three tallest, sticks on 7 of 48 on land (version 1: none of 75).
+
+**What came out differently from the plan:**
+
+- **Whether a track crosses itself is drawn first**, two seeds in three. Weighting the step over a road, as planned, never
+  got past 58% of tracks however heavy it was, since some walks don't come near their own road.
+- **The steep bank only goes between straights or slopes.** Three of the first 28 tracks had steep corners back to back,
+  and the autodriver left the road on all three where one bank rolls into the next.
+- **A slope down with a bend close by costs more**: 30 m of earth a level for each bend right before it, right after it or
+  a tile after it. Per time driven, such a slope was near a failure 3 to 5 times in 100, and one with two pieces of straight
+  road after it 0.6, as an ordinary corner is. It takes away a quarter of them; the walk often leaves no room to do better.
+- **Five straights are a move too**, or the jumps nearly vanished: a short jump was on 14% of tracks without it.
+- **The corkscrew's place is a move**, like the loop's.
+
+---
 
 ## Levers, named now so nobody has to rediscover them
 

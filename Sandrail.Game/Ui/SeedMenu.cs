@@ -261,7 +261,7 @@ public partial class SeedMenu : CanvasLayer
         _seed = new LineEdit
         {
             Text = Seed,
-            PlaceholderText = "a seed like 5, or a code like 5v1",
+            PlaceholderText = $"a seed like 5, or a code like {TrackCode.Of(5UL)}",
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
         _seed.AddThemeFontSizeOverride("font_size", 18);

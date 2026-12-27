@@ -2,6 +2,37 @@
 
 Newest first. What happened and why; findings worth keeping.
 
+## 2026-12-24 — Generator version 2, built
+
+*"Yes, build it"*, with all five decisions as recommended. Tracks from a seed now cross over themselves, run on legs, climb,
+and have a loop on every one. Seeds 1 to 10 are pinned under version 2; version 1's code is gone. The figures and what came
+out differently from the plan are in `docs/GENERATOR-2-PLAN.md`, "As built".
+
+- **Nothing of his moved.** All 26 of his saved tracks and the game's three have the fingerprints they had, line for line,
+  from a scratch copy, before and after. `gen-5v1.json` still ships, so `5v1` still drives his favourite. A version 1 code
+  with no file (`7v1`) says it was made by version 1, and that `7v2` is a different track.
+- **Oracles**: sixteen unchanged to the letter. `bank` drives seed 1, now another track (two of its three banks climbed),
+  and `pieces2` has the wide S-bend's four trials after the 92 it had: held at 70 to 85 km/h, at most 2.1 m off its middle.
+- **One new piece, the wide S-bend** (`base:s-bend-wide`, 3 × 5), whose footprint and way out are the corkscrew's, so one can
+  be swapped for the other. It's in the editor and the showroom too.
+- **The bench asks for version 2's promises** and fails without them: one loop, a checkpoint between every crossing's roads,
+  and no stunt the car's too slow for on the finished road, dirt and sand included. None in 1000.
+- **Steep corners back to back threw the autodriver off** on all three of the first 28 tracks that had them, so a steep bank
+  now needs a straight or a slope on both sides.
+- **A slope down by a bend is what throws it off most.** The first version of this was clean on 46 of seeds 1 to 56 at 70%
+  but only 37 of 57 to 112, which nothing had been tuned on. Counting each pattern of road by how often it's driven, a slope
+  down with a bend right before it, right after it or a tile after it was near a failure 3 to 5 times in 100, and one with two
+  pieces of straight road after it 0.6. The levels now pay for each such bend, which takes away a quarter of them: 47 and 40
+  of 56, and 22 of 28 on fresh seeds. Version 1 was 10 of 14, so it's about as hard. The rest is the autodriver's own, light
+  over a crest: its crest braking (parked) is the thing to try next, not the generator's dials.
+- **Banks: a scare, and measured.** The `bank` oracle stuck on seed 1's tallest (6.8 m), then on 7 of the 48 on land over 25
+  tracks, where version 1 climbed all of its. They're at crossings and the ends of legs, where a bank stops short for the road
+  below. Over the whole roadside of 200 tracks, 3.5% of raised land is steeper than the bank, against 4.3% on version 1, so
+  his *"climbable"* stands where it did, but for roads on legs.
+- **The `track` oracle gives a drive 600 seconds**, not 300: two laps of 3 km need up to 285.
+- **The road steps in by a metre a side at a loop or a corkscrew.** I took it for a gap in a picture from above. It's their
+  width, 8 m against the road's 10, as since M2.
+
 ## 2026-12-23 — Generator version 2, planned
 
 Asked whether his pieces are finished and ready for the generator: *"Yes, plan it"*. The plan is `docs/GENERATOR-2-PLAN.md`,

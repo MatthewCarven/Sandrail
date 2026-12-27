@@ -118,7 +118,7 @@ public class TrackCodeTests
 
     /// <summary>
     /// The generator's version is held to its output (M4-PLAN, "The model"): each version's seeds 1 to 10, as
-    /// fingerprints, pinned and kept. A change that moves any of them fails here until
+    /// fingerprints, pinned, and kept in the notes when the next replaces them. A change that moves any of them fails here until
     /// <see cref="TrackGenerator.Version"/> goes up and the new ones are pinned beside the old, so a code always
     /// means one track. A change to the terrain, the bed or the rocks fails here too: it reaches tracks shipped
     /// and saved as files as well, and wants thinking about before it's pinned.
@@ -128,12 +128,15 @@ public class TrackCodeTests
     {
         var pinned = new Dictionary<int, string>
         {
-            // As M3 passed, 2026-11-24: 1:0ee16529 2:4a09abdd 3:2d5bd980 4:c834727f 5:0070ecd8 6:1280f63f 7:08cb7713
+            // Version 1. As M3 passed, 2026-11-24: 1:0ee16529 2:4a09abdd 3:2d5bd980 4:c834727f 5:0070ecd8 6:1280f63f 7:08cb7713
             // 8:605be908 9:f8c18769 10:6f10bf9e. Re-pinned 2026-11-29, the generator's files unchanged over 1000 seeds,
             // when banks began to be held through a joint on every track (BANKS-PLAN, fact 9 and decision 3): nine of
             // these are driven with a bank held where two banked corners meet, which the fingerprint reads, so their
             // ghosts and sheets are orphaned, at his word. Seed 9 has no such joint.
-            [1] = "1:463f625b 2:2aeb9450 3:b67c20b9 4:d68ba10b 5:bd4fad82 6:c9a3f588 7:de5fda41 8:d6b9cef6 9:f8c18769 10:53091aec",
+            // Until version 2: 1:463f625b 2:2aeb9450 3:b67c20b9 4:d68ba10b 5:bd4fad82 6:c9a3f588 7:de5fda41 8:d6b9cef6
+            // 9:f8c18769 10:53091aec.
+            // Version 2, 2026-12-24 (GENERATOR-2-PLAN): crossings, legs, climbs and a loop on every track.
+            [2] = "1:fd8b9419 2:3aae751d 3:1172c15e 4:b50f3237 5:039c990c 6:e070c8a7 7:f3b0b64d 8:b57d4512 9:c9405dc9 10:64df2179",
         };
 
         string now = string.Join(" ", Enumerable.Range(1, 10).Select(s =>

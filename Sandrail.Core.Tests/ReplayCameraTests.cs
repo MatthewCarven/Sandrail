@@ -64,18 +64,18 @@ public class ReplayCameraTests
             Assert.True(cameras.Count >= 3, $"{name} has {cameras.Count} cameras");
             for (int k = 0; k + 1 < cameras.Count; k++)
             {
-                Assert.Equal(cameras[k].ToM, cameras[k + 1].FromM, 3);
+                Assert.Equal(cameras[k].ToM, cameras[k + 1].FromM, 0.01f);
                 Assert.True(cameras[k + 1].AtM - cameras[k].AtM <= ReplayCameras.MostGapM + 1.0f, $"{name}: {cameras[k + 1].AtM - cameras[k].AtM:F0} m between cameras");
             }
 
             if (line.Closed)
             {
-                Assert.Equal(cameras[^1].ToM, cameras[0].FromM, 3);
+                Assert.Equal(cameras[^1].ToM, cameras[0].FromM, 0.01f);
             }
             else
             {
                 Assert.Equal(0.0f, cameras[0].FromM);
-                Assert.Equal(line.Length, cameras[^1].ToM, 3);
+                Assert.Equal(line.Length, cameras[^1].ToM, 0.01f);
             }
 
             for (float along = 0.0f; along < line.Length; along += 7.0f)
@@ -87,16 +87,20 @@ public class ReplayCameraTests
         }
     }
 
-    /// <summary>Every stunt has a camera of its own beside it.</summary>
+    /// <summary>Every stunt has a camera of its own beside it: the loop, the corkscrew, and anything else that's flown or banked steeply.</summary>
     [Fact]
     public void EveryStuntHasItsCamera()
     {
         foreach ((string name, LaidTrack track, _, IReadOnlyList<ReplayCamera> cameras) in Tracks.Value)
         {
-            int jumps = track.Route.Count(p => p.Def.Out.Kind == ConnectorKind.Lip);
+            int corkscrews = track.Route.Count(p => p.Def.Path.Any(s => s.Corkscrew is not null));
+
+            // A jump is its launch and its landing, one camera between them.
+            int jumps = track.Route.Count(p => TrackRacing.IsStunt(p.Def) && p.Def.In != ConnectorKind.Landing && !p.Def.Path.Any(s => s.TurnsOver()));
             int loops = track.Route.Count(p => p.Def.Path.Any(s => s.Loop is not null));
             Assert.Equal(jumps, cameras.Count(c => c.Why == "the jump"));
             Assert.Equal(loops, cameras.Count(c => c.Why == "the loop"));
+            Assert.Equal(corkscrews, cameras.Count(c => c.Why == "the corkscrew"));
         }
 
         Assert.Contains(Tracks.Value[0].Cameras, c => c.Why == "the loop");

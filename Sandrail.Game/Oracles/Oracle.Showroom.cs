@@ -169,6 +169,12 @@ public partial class Oracle
         new("base:corkscrew", 120.0f, TrialKind.Loop),
         new("base:corkscrew", 130.0f, TrialKind.Loop),
         new("base:corkscrew", 140.0f, TrialKind.Loop),
+
+        // The corkscrew's plain twin, whose way out is its own (GENERATOR-2-PLAN, G3): two flat 72.5 m bends.
+        new("base:s-bend-wide", 70.0f, TrialKind.Corner),
+        new("base:s-bend-wide", 75.0f, TrialKind.Corner),
+        new("base:s-bend-wide", 80.0f, TrialKind.Corner),
+        new("base:s-bend-wide", 85.0f, TrialKind.Corner),
     ];
 
     private static readonly PieceTrial[] Trials =
@@ -681,6 +687,7 @@ public partial class Oracle
         "base:corner-50-up" => "50 m corner up two levels",
         "base:corner-50-down" => "50 m corner down two levels",
         "base:corkscrew" => "corkscrew",
+        "base:s-bend-wide" => "wide S-bend",
         _ => trial.Piece,
     };
 }

@@ -199,8 +199,8 @@ half-pipe left for later.
    own. **His word, 2026-11-29**: the new pieces go into the generator only once he says his pieces are finished
    (*"please hold at that step while i get the rest of the pieces finished"*). When they do, he's *"willing to loose
    all my tracks for the sake of simplicity"*, so version 2 may simply replace version 1, with nothing kept generating
-   beside it (*"all up to you really when that point comes"*). **Finished, 2026-12-23**: version 2 is planned in
-   [GENERATOR-2-PLAN.md](GENERATOR-2-PLAN.md).
+   beside it (*"all up to you really when that point comes"*). **Finished, 2026-12-23**: version 2, planned in
+   [GENERATOR-2-PLAN.md](GENERATOR-2-PLAN.md), was built the next day and replaces version 1.
 5. **A crossing track ships with the game**: `base:crossover`, a short circuit that goes under itself once,
    so the race, the autodriver, the `track` oracle and Profile every car on every track all drive a
    crossing. It shows up in Load a track and in his profile sheets as a new track. The alternative: the
